@@ -1,62 +1,39 @@
-/** All dates are local calendar days, keyed as YYYY-MM-DD. */
-
+/** Days are local calendar days, written YYYY-MM-DD. Months are YYYY-MM. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function toKey(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+export const monthOf = (day: string) => day.slice(0, 7);
+
+/** Noon, so that clock changes never push a day into its neighbour. */
+export const toDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+};
+
+export function shiftDay(day: string, by: number): string {
+  const d = toDate(day);
+  d.setDate(d.getDate() + by);
+  return dayKey(d);
 }
 
-export function fromKey(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d);
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return monthOf(dayKey(new Date(y, m - 1 + by, 1, 12)));
 }
 
-export function todayKey(): string {
-  return toKey(new Date());
+/** The month's days, led by one null for each blank cell before the 1st. Weeks start on Sunday. */
+export function monthCells(month: string): (string | null)[] {
+  const [y, m] = month.split('-').map(Number);
+  const lead = new Date(y, m - 1, 1, 12).getDay();
+  const count = new Date(y, m, 0, 12).getDate();
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`)];
 }
 
-export function addDays(key: string, n: number): string {
-  const d = fromKey(key);
-  d.setDate(d.getDate() + n);
-  return toKey(d);
-}
+export const isDay = (s: unknown): s is string =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayKey(toDate(s)) === s;
 
-/** Monday = 0 … Sunday = 6. */
-export function weekday(d: Date): number {
-  return (d.getDay() + 6) % 7;
-}
+export const monthName = (month: string) => toDate(`${month}-01`).toLocaleDateString('en-US', { month: 'long' });
 
-export function daysInYear(year: number): number {
-  return new Date(year, 1, 29).getMonth() === 1 ? 366 : 365;
-}
-
-/** Row of a day inside its year's block: weeks run Monday→Sunday, row 0 holds Jan 1. */
-export function weekRow(d: Date): number {
-  const jan1 = new Date(d.getFullYear(), 0, 1);
-  const dayOfYear = Math.round((d.getTime() - jan1.getTime()) / 86_400_000);
-  return Math.floor((dayOfYear + weekday(jan1)) / 7);
-}
-
-/** Every day of a year with its grid cell. */
-export function yearCells(year: number): { key: string; col: number; row: number }[] {
-  const cells = [];
-  const d = new Date(year, 0, 1);
-  while (d.getFullYear() === year) {
-    cells.push({ key: toKey(d), col: weekday(d), row: weekRow(d) });
-    d.setDate(d.getDate() + 1);
-  }
-  return cells;
-}
-
-const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-export function formatLong(key: string): string {
-  const d = fromKey(key);
-  return `${DAYS[weekday(d)]} ${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-export function dayOfYear(key: string): number {
-  const d = fromKey(key);
-  return Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 86_400_000) + 1;
-}
+export const dayLabel = (day: string) =>
+  toDate(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

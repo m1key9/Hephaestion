@@ -1,163 +1,117 @@
-import Dexie, { type EntityTable } from 'dexie';
-import type { AiUsage, Deadline, Entry, FieldValue, Note, Reflection, Tracker } from './types';
+import Dexie, { type EntityTable, type Table } from 'dexie';
+import { isDay } from './dates';
+import { habitById, type HabitId } from './habits';
 
-/** Everything lives in IndexedDB on this device. Nothing is sent anywhere. */
-export const db = new Dexie('hephaestion') as Dexie & {
-  trackers: EntityTable<Tracker, 'id'>;
+/** One thing logged. A day's total is the sum of its entries. */
+export interface Entry {
+  id: string;
+  date: string;
+  habit: HabitId;
+  amount: number;
+  /** The exercise, the book or the language. */
+  label?: string;
+  /** Exercise only: sets, distance, time. */
+  detail?: string;
+  at: number;
+}
+
+export interface Goal {
+  habit: HabitId;
+  from: string;
+  value: number;
+}
+
+export interface Settings {
+  book: string;
+  languages: string[];
+  language: string;
+  installHintClosed: boolean;
+}
+
+interface SettingRow {
+  key: string;
+  value: unknown;
+}
+
+/** Everything lives in IndexedDB on this phone. Nothing is sent anywhere. */
+export const db = new Dexie('hephaestion-habits') as Dexie & {
   entries: EntityTable<Entry, 'id'>;
-  notes: EntityTable<Note, 'id'>;
-  settings: EntityTable<Setting, 'key'>;
-  deadlines: EntityTable<Deadline, 'id'>;
-  reflections: EntityTable<Reflection, 'id'>;
-  aiUsage: EntityTable<AiUsage, 'id'>;
+  goals: Table<Goal, [HabitId, string]>;
+  settings: EntityTable<SettingRow, 'key'>;
 };
 
-export interface Setting {
-  key: string;
-  value: string;
+db.version(1).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key' });
+
+export const MAX_AMOUNT = 9999;
+
+/** A whole number from what was typed, or null if it isn't a usable amount. */
+export function parseAmount(s: string): number | null {
+  const n = Math.round(Number(s.trim().replace(',', '.')));
+  return s.trim() && Number.isFinite(n) && n >= 1 && n <= MAX_AMOUNT ? n : null;
 }
 
-db.version(1).stores({
-  trackers: 'id, createdAt',
-  entries: 'id, date, trackerId',
-  notes: 'id, date, createdAt',
-});
-db.version(2).stores({ settings: 'key' });
-db.version(3).stores({ deadlines: 'id, date' });
-db.version(4).stores({ reflections: 'id, kind, period', aiUsage: 'id, month' });
+export const addEntry = (e: Omit<Entry, 'id' | 'at'>) => db.entries.add({ ...e, id: crypto.randomUUID(), at: Date.now() });
 
-/** The first day of the field. Nothing before it is drawn. */
-export const START_DATE = 'startDate';
+export const removeEntry = (id: string) => db.entries.delete(id);
 
-export async function setStartDate(key: string): Promise<void> {
-  await db.settings.put({ key: START_DATE, value: key });
-}
+export const setGoal = (habit: HabitId, from: string, value: number) => db.goals.put({ habit, from, value });
 
-export const uid = () => crypto.randomUUID();
-
-export const entryId = (date: string, trackerId: string) => `${date}|${trackerId}`;
-
-export async function toggleEntry(date: string, trackerId: string): Promise<void> {
-  const id = entryId(date, trackerId);
-  const existing = await db.entries.get(id);
-  if (existing) await db.entries.delete(id);
-  else await db.entries.put({ id, date, trackerId, values: {}, updatedAt: Date.now() });
-}
-
-/** For counting trackers: add or remove one occurrence. Reaching zero unmarks the day. */
-export async function bumpCount(date: string, trackerId: string, delta: number): Promise<void> {
-  const id = entryId(date, trackerId);
-  await db.transaction('rw', db.entries, async () => {
-    const e = await db.entries.get(id);
-    const next = (e ? (e.count ?? 1) : 0) + delta;
-    if (next <= 0) {
-      if (e) await db.entries.delete(id);
-      return;
-    }
-    await db.entries.put({ ...(e ?? { id, date, trackerId, values: {} }), count: next, updatedAt: Date.now() });
-  });
-}
-
-export const trackerOrder = (t: Tracker) => t.order ?? t.createdAt;
-
-export function sortTrackers(ts: Tracker[]): Tracker[] {
-  return [...ts].sort((a, b) => trackerOrder(a) - trackerOrder(b));
-}
-
-/** Swap a tracker with its neighbour in the list. */
-export async function moveTracker(list: Tracker[], id: string, dir: -1 | 1): Promise<void> {
-  const sorted = sortTrackers(list);
-  const i = sorted.findIndex((t) => t.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= sorted.length) return;
-  const updated = sorted.map((t, k) => ({ ...t, order: k }));
-  [updated[i].order, updated[j].order] = [j, i];
-  await db.trackers.bulkPut(updated);
-}
-
-export async function setEntryValue(
-  date: string,
-  trackerId: string,
-  fieldId: string,
-  value: FieldValue | null,
-): Promise<void> {
-  const id = entryId(date, trackerId);
-  await db.transaction('rw', db.entries, async () => {
-    const e = (await db.entries.get(id)) ?? { id, date, trackerId, values: {}, updatedAt: 0 };
-    const values = { ...e.values };
-    if (value === null || value === '') delete values[fieldId];
-    else values[fieldId] = value;
-    await db.entries.put({ ...e, values, updatedAt: Date.now() });
-  });
-}
-
-export async function deleteTracker(id: string): Promise<void> {
-  await db.transaction('rw', db.trackers, db.entries, async () => {
-    await db.entries.where('trackerId').equals(id).delete();
-    await db.trackers.delete(id);
-  });
-}
-
-export const STARTERS: { name: string; color: string }[] = [
-  { name: 'Reading', color: '#e9e6f2' },
-  { name: 'Gym', color: '#ff5d73' },
-  { name: 'Latin', color: '#f2b94b' },
-  { name: 'Greek', color: '#4f8dff' },
-  { name: 'Work', color: '#8f6bff' },
-];
-
-export async function addStarters(): Promise<void> {
-  const now = Date.now();
-  await db.trackers.bulkAdd(
-    STARTERS.map((s, i) => ({ id: uid(), name: s.name, color: s.color, fields: [], createdAt: now + i, archived: false })),
-  );
-}
+export const saveSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => db.settings.put({ key, value });
 
 // ---- backup ----
 
 export interface Backup {
-  app: 'hephaestion';
+  app: 'hephaestion-habits';
   version: 1;
   exportedAt: string;
-  trackers: Tracker[];
   entries: Entry[];
-  notes: Note[];
-  settings?: Setting[];
-  deadlines?: Deadline[];
-  reflections?: Reflection[];
+  goals: Goal[];
+  settings: SettingRow[];
 }
 
 export async function exportBackup(): Promise<Backup> {
   return {
-    app: 'hephaestion',
+    app: 'hephaestion-habits',
     version: 1,
     exportedAt: new Date().toISOString(),
-    trackers: await db.trackers.toArray(),
     entries: await db.entries.toArray(),
-    notes: await db.notes.toArray(),
-    settings: (await db.settings.toArray()).filter((s) => s.key !== 'aiKey'),
-    deadlines: await db.deadlines.toArray(),
-    // Your settings travel with the backup, but never your API key.
-    reflections: await db.reflections.toArray(),
+    goals: await db.goals.toArray(),
+    settings: (await db.settings.toArray()).filter((s) => s.key !== 'installHintClosed'),
   };
 }
 
-export async function importBackup(data: unknown): Promise<void> {
+const isAmount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const isText = (s: unknown) => s === undefined || typeof s === 'string';
+
+const validEntry = (e: Entry) =>
+  !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && isAmount(e.amount) &&
+  typeof e.at === 'number' && isText(e.label) && isText(e.detail);
+const validGoal = (g: Goal) => !!g && !!habitById(g.habit) && isDay(g.from) && isAmount(g.value);
+const validSetting = (s: SettingRow) => {
+  if (!s) return false;
+  if (s.key === 'languages') return Array.isArray(s.value) && s.value.every((v) => typeof v === 'string');
+  return (s.key === 'book' || s.key === 'language') && typeof s.value === 'string';
+};
+
+/** Adds the backup to what is here. Restoring the same file twice changes nothing. */
+export async function importBackup(data: unknown): Promise<number> {
   const b = data as Backup;
-  if (!b || b.app !== 'hephaestion' || !Array.isArray(b.trackers) || !Array.isArray(b.entries) || !Array.isArray(b.notes)) {
-    throw new Error('Not a Hephaestion backup file.');
+  if (
+    !b || b.app !== 'hephaestion-habits' || !Array.isArray(b.entries) || !Array.isArray(b.goals) ||
+    !Array.isArray(b.settings) || !b.entries.every(validEntry) || !b.goals.every(validGoal) || !b.settings.every(validSetting)
+  ) {
+    throw new Error('That file isn’t a Hephaestion backup. Nothing was changed.');
   }
-  await db.transaction('rw', [db.trackers, db.entries, db.notes, db.settings, db.deadlines, db.reflections], async () => {
-    const key = await db.settings.get('aiKey');
-    await Promise.all([
-      db.trackers.clear(), db.entries.clear(), db.notes.clear(), db.settings.clear(), db.deadlines.clear(), db.reflections.clear(),
-    ]);
-    if (key) await db.settings.put(key);
-    await db.trackers.bulkPut(b.trackers);
+  await db.transaction('rw', db.entries, db.goals, db.settings, async () => {
     await db.entries.bulkPut(b.entries);
-    await db.notes.bulkPut(b.notes);
-    if (Array.isArray(b.settings)) await db.settings.bulkPut(b.settings);
-    if (Array.isArray(b.deadlines)) await db.deadlines.bulkPut(b.deadlines);
-    if (Array.isArray(b.reflections)) await db.reflections.bulkPut(b.reflections);
+    await db.goals.bulkPut(b.goals);
+    await db.settings.bulkPut(b.settings);
   });
+  return b.entries.length;
 }
+
+// ---- the app that lived at this address before ----
+
+const OLD_DB = 'hephaestion';
+export const hasOldData = () => Dexie.exists(OLD_DB);
+export const deleteOldData = () => Dexie.delete(OLD_DB);
