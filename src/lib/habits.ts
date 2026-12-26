@@ -1,4 +1,4 @@
-export type HabitId = 'exercise' | 'walking' | 'reading' | 'language' | 'water' | 'meditating';
+export type HabitId = 'exercise' | 'reading' | 'language' | 'water' | 'prayer' | 'walking' | 'meditating' | 'confession';
 
 /** Optional numbers beside a yes. */
 export type Measure = 'minutes' | 'miles';
@@ -16,8 +16,10 @@ export interface Habit {
   /** Unit for one, and for many. */
   unit: [string, string];
   defaultGoal: number;
-  /** Done now and then. Never needed for a complete day, and never shown as missed. */
-  optional?: boolean;
+  /** Kept on the Tracking tab: done now and then, never part of a complete day and never shown as missed. */
+  tracking?: boolean;
+  /** The first day a daily habit is asked for. Earlier days are complete without it. */
+  since?: string;
   /** Done or not done for the day, with no number to reach. */
   yesNo?: {
     /** The button that says yes. */
@@ -50,12 +52,13 @@ export const HABITS: Habit[] = [
     quick: [],
   },
   { id: 'water', name: 'Water', unit: ['ounce', 'ounces'], defaultGoal: 64, quick: [8, 12, 16] },
+  { id: 'prayer', name: 'Prayer', unit: ['day', 'days'], defaultGoal: 1, since: '2026-12-26', yesNo: { yes: 'Yes, I prayed' }, quick: [] },
   {
     id: 'walking',
     name: 'Walking',
     unit: ['walk', 'walks'],
     defaultGoal: 1,
-    optional: true,
+    tracking: true,
     yesNo: {
       yes: 'Yes, I went on a walk',
       measures: [
@@ -70,14 +73,15 @@ export const HABITS: Habit[] = [
     name: 'Meditating',
     unit: ['session', 'sessions'],
     defaultGoal: 1,
-    optional: true,
+    tracking: true,
     yesNo: { yes: 'Yes, I meditated', measures: [{ key: 'minutes', ask: 'Minutes (optional)' }] },
     quick: [],
   },
+  { id: 'confession', name: 'Confession', unit: ['time', 'times'], defaultGoal: 1, tracking: true, yesNo: { yes: 'Yes, I went to confession' }, quick: [] },
 ];
 
-export const DAILY = HABITS.filter((h) => !h.optional);
-export const OPTIONAL = HABITS.filter((h) => h.optional);
+export const DAILY = HABITS.filter((h) => !h.tracking);
+export const TRACKING = HABITS.filter((h) => h.tracking);
 
 export const habitById = (id: string): Habit | undefined => HABITS.find((h) => h.id === id);
 

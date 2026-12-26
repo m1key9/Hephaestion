@@ -35,7 +35,10 @@ export function markFor(t: Totals, goals: Goal[], day: string, habit: HabitId): 
   return total >= goalOn(goals, habit, day) ? 'done' : 'none';
 }
 
-/** How many of the daily habits were done. The optional ones don't count either way. */
+/** The daily habits asked for on a day. One added later is left out of earlier days unless it was done. */
+export const dailyOn = (t: Totals, day: string) => DAILY.filter((h) => !h.since || day >= h.since || totalFor(t, day, h.id) > 0);
+
+/** How many of the daily habits were done. The tracking ones don't count either way. */
 export const doneCount = (t: Totals, goals: Goal[], day: string) =>
   DAILY.filter((h) => markFor(t, goals, day, h.id) === 'done').length;
 
@@ -90,7 +93,7 @@ export const milesCovered = (entries: Entry[]) =>
   Math.round(setsIn(entries).reduce((n, s) => n + (s.miles ?? 0), 0) * 10) / 10;
 
 export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
-  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === DAILY.length).length;
+  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === dailyOn(t, d).length).length;
 
 /** Days the number itself was reached, whether or not less would have counted. */
 export const goalDays = (t: Totals, goals: Goal[], entries: Entry[], habit: HabitId) =>

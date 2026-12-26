@@ -26,7 +26,7 @@ export function YesForm({ habit, log, day }: { habit: Habit; log: Log; day: stri
           ))}
         </div>
       )}
-      {(done || always) && (
+      {measures.length > 0 && (done || always) && (
         <div className={measures.length > 1 ? 'pair' : undefined}>
           {measures.map((m) => (
             <label key={m.key}>

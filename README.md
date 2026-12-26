@@ -1,8 +1,8 @@
 # Hephaestion
 
-A daily habit tracker for the phone: exercise, reading, language and water, with walking and meditating as optional extras.
+A tracker for the phone. The Daily tab has exercise, reading, language, water and prayer. The Tracking tab has things done now and then: walking, meditating and confession.
 
-- **Main grid.** Each day has four corners, one per daily habit. A finished habit fills its corner.
+- **Main grid.** Each day has a part for each daily habit, filled in when it is done.
 - **Habit pages.** An X on every day done, and the place to log. Tap a past day to fill it in.
 - **Goals** can be changed at any time and apply from that day on, so earlier days keep their marks.
 

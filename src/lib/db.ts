@@ -6,7 +6,7 @@ import { ALL_FIELDS, blankSets, hasNumbers, kindsOf, type ExerciseSet, type SetK
 
 /**
  * One thing logged. A day's total is the sum of its entries.
- * Walking, meditating and language have a single entry a day, with an amount of 1 for a yes. An amount of 0
+ * Habits that are only a yes or no, exercise aside, have a single entry a day, with an amount of 1 for a yes. An amount of 0
  * means that only the optional numbers were filled in. Reading's amounts are pages, and an amount
  * of 0 is a plain yes with no pages given.
  */
@@ -225,7 +225,7 @@ export const setGoal = (habit: HabitId, from: string, value: number) => db.goals
 
 export const saveSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => db.settings.put({ key, value });
 
-// ---- walking, meditating and language ----
+// ---- plain yes or no ----
 
 /** Changes a day's single entry, creating it when needed and dropping it once nothing is left in it. */
 const changeDay = (habit: HabitId, date: string, change: (e: Entry) => Entry) =>

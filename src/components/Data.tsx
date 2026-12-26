@@ -57,7 +57,7 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
     <main className="page">
       <header className="habit-head plain">
         <button className="back" onClick={back}>
-          <Arrow left /> All habits
+          <Arrow left /> Back
         </button>
         <h1>Data</h1>
       </header>

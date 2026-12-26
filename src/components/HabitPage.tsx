@@ -35,7 +35,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
     <main className="page" data-habit={habit.id}>
       <header className="habit-head">
         <button className="back" onClick={back}>
-          <Arrow left /> All habits
+          <Arrow left /> {habit.tracking ? 'Tracking' : 'Daily'}
         </button>
         <h1>{habit.name}</h1>
       </header>
@@ -53,7 +53,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
       />
       <p className="stats">
         {doneDays} {doneDays === 1 ? 'day' : 'days'} this month.
-        {!habit.optional && ` ${run} in a row.`}
+        {!habit.tracking && ` ${run} in a row.`}
       </p>
 
       <section className="day">
@@ -61,7 +61,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
         </div>
         <div className="score">
-          {(!habit.optional || total > 0) && <strong>{answer}</strong>}
+          {(!habit.tracking || total > 0) && <strong>{answer}</strong>}
           {habit.id === 'language' && <LanguageGoal goal={log.settings.languageGoal} />}
           {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} total={total} today={today} />}
         </div>

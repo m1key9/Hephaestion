@@ -1,13 +1,23 @@
 import type { Calendar, Log } from '../App';
 import { dayLabel, monthName } from '../lib/dates';
-import { DAILY, OPTIONAL, unitFor, type Habit } from '../lib/habits';
-import { doneCount, goalOn, markFor, totalFor } from '../lib/stats';
+import { DAILY, TRACKING, unitFor, type Habit } from '../lib/habits';
+import { dailyOn, doneCount, goalOn, markFor, totalFor } from '../lib/stats';
 import { InstallHint } from './InstallHint';
 import { MonthGrid, MonthNav } from './MonthGrid';
 
-export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; open: (route: string) => void }) {
+interface Props {
+  tab: 'daily' | 'tracking';
+  log: Log;
+  calendar: Calendar;
+  open: (route: string) => void;
+  swap: (route: string) => void;
+}
+
+/** The two tabs. Daily is what every day asks for; Tracking is for things done now and then. */
+export function Home({ tab, log, calendar, open, swap }: Props) {
   const { totals, goals } = log;
   const { month, day, today } = calendar;
+  const tracked = (d: string) => TRACKING.filter((h) => totalFor(totals, d, h.id) > 0);
   const row = (h: Habit) => {
     const total = totalFor(totals, day, h.id);
     const goal = goalOn(goals, h.id, day);
@@ -20,7 +30,7 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
             {h.anyCounts ? (
               <b>{markFor(totals, goals, day, h.id) !== 'done' ? 'No' : total > 0 ? `Yes, ${total} ${unitFor(h, total)}` : 'Yes'}</b>
             ) : h.yesNo ? (
-              <b>{total > 0 ? 'Yes' : h.optional ? '' : 'No'}</b>
+              <b>{total > 0 ? 'Yes' : h.tracking ? '' : 'No'}</b>
             ) : (
               <>
                 <b>{total}</b> / {goal} {unitFor(h, goal)}
@@ -44,39 +54,44 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
 
       {!log.settings.installHintClosed && <InstallHint />}
 
-      <MonthGrid
-        calendar={calendar}
-        describe={(d) =>
-          [`${doneCount(totals, goals, d)} of ${DAILY.length} done`, ...OPTIONAL.filter((h) => totalFor(totals, d, h.id) > 0).map((h) => h.name)].join(', ')
-        }
-        render={(d) => (
-          <>
-            <span className="quads">
-              {DAILY.map((h) => (
+      {tab === 'daily' ? (
+        <MonthGrid
+          key="daily"
+          calendar={calendar}
+          describe={(d) => `${doneCount(totals, goals, d)} of ${dailyOn(totals, d).length} done`}
+          render={(d) => (
+            <span className="parts">
+              {dailyOn(totals, d).map((h) => (
                 <i key={h.id} data-habit={h.id} data-mark={markFor(totals, goals, d, h.id)} data-light={h.id === 'language' && log.appOnly.has(d)} />
               ))}
             </span>
-            <span className="extras">
-              {OPTIONAL.filter((h) => totalFor(totals, d, h.id) > 0).map((h) => (
+          )}
+        />
+      ) : (
+        <MonthGrid
+          key="tracking"
+          calendar={calendar}
+          describe={(d) => tracked(d).map((h) => h.name).join(', ') || 'nothing logged'}
+          render={(d) => (
+            <span className="bands">
+              {tracked(d).map((h) => (
                 <i key={h.id} data-habit={h.id} />
               ))}
             </span>
-          </>
-        )}
-      />
+          )}
+        />
+      )}
 
       <section className="day">
         <div className="day-head">
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
-          <span>
-            {doneCount(totals, goals, day)} of {DAILY.length}
-          </span>
+          {tab === 'daily' && (
+            <span>
+              {doneCount(totals, goals, day)} of {dailyOn(totals, day).length}
+            </span>
+          )}
         </div>
-        <ul className="habits">
-          {DAILY.map(row)}
-        </ul>
-        <h3 className="optional">Optional</h3>
-        <ul className="habits">{OPTIONAL.map(row)}</ul>
+        <ul className="habits">{(tab === 'daily' ? DAILY : TRACKING).map(row)}</ul>
       </section>
 
       <footer>
@@ -87,6 +102,15 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
           Backup and data
         </button>
       </footer>
+
+      <nav className="tabs">
+        <button aria-current={tab === 'daily' ? 'page' : undefined} onClick={() => swap('')}>
+          Daily
+        </button>
+        <button aria-current={tab === 'tracking' ? 'page' : undefined} onClick={() => swap('tracking')}>
+          Tracking
+        </button>
+      </nav>
     </main>
   );
 }

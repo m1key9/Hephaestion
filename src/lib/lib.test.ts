@@ -6,7 +6,7 @@ import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBac
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
-import { allTime, appOnlyDays, byLabel, daysBetween, doneCount, fullDays, goalDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
+import { allTime, appOnlyDays, byLabel, dailyOn, daysBetween, doneCount, fullDays, goalDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
@@ -84,11 +84,23 @@ describe('all time', () => {
     expect(allTime(t, [], log, 'water')).toEqual({ total: 272, days: 4, bestStreak: 3 });
     expect(allTime(t, [], log, 'exercise').days).toBe(2);
     expect(allTime(t, [], [], 'reading')).toEqual({ total: 0, days: 0, bestStreak: 0 });
-    // Walking and meditating are optional, so a day is complete without them.
+    // Walking is only tracked, and prayer was added later, so neither is needed on December 1.
     expect(fullDays(t, [], log)).toBe(1);
     const walked = totalsOf([...log, e('2026-12-02', 'walking', 1)]);
     expect(doneCount(walked, [], '2026-12-02')).toBe(doneCount(t, [], '2026-12-02'));
     expect(daysBetween(walked, 'walking', '2026-11-28', '2026-12-04')).toBe(1);
+  });
+  it('asks for prayer from the day it was added, and leaves earlier days complete', () => {
+    const four = (d: string) => [e(d, 'exercise', 1), e(d, 'reading', 5), e(d, 'language', 1), e(d, 'water', 64)];
+    const before = '2026-12-25';
+    const after = '2026-12-26';
+    const entries = [...four(before), ...four(after)];
+    const totals = totalsOf(entries);
+    expect(dailyOn(totals, before)).toHaveLength(4);
+    expect(dailyOn(totals, after)).toHaveLength(5);
+    expect(fullDays(totals, [], entries)).toBe(1);
+    const prayed = [...entries, e(after, 'prayer', 1), e(before, 'prayer', 1)];
+    expect(fullDays(totalsOf(prayed), [], prayed)).toBe(2);
   });
   it('groups exercises and adds up only complete lifts', () => {
     expect(byLabel(log, 'exercise')).toEqual([{ label: 'Squats', total: 2 }, { label: 'Push-ups', total: 1 }]);
