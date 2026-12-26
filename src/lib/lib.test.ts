@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, monthsBack, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
-import { allTime, appOnlyDays, byLabel, daysBetween, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
+import { allTime, appOnlyDays, byLabel, daysBetween, doneCount, fullDays, goalDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
@@ -35,7 +35,7 @@ describe('marks', () => {
     const t = totalsOf([e('2026-12-01', 'water', 16), e('2026-12-01', 'water', 48), e('2026-12-02', 'water', 63)]);
     expect(totalFor(t, '2026-12-01', 'water')).toBe(64);
     expect(markFor(t, goals, '2026-12-01', 'water')).toBe('done');
-    expect(markFor(t, goals, '2026-12-02', 'water')).toBe('part');
+    expect(markFor(t, goals, '2026-12-02', 'water')).toBe('none');
     expect(markFor(t, goals, '2026-12-03', 'water')).toBe('none');
   });
   it('keeps the old goal for days before a change', () => {
@@ -47,8 +47,15 @@ describe('marks', () => {
     expect(markFor(t, [], '2026-12-01', 'language')).toBe('part');
     expect(markFor(t, [], '2026-12-02', 'language')).toBe('done');
   });
+  it('takes any reading as a yes, with the goal counted on its own', () => {
+    const days = [e('2026-12-01', 'reading', 3), e('2026-12-02', 'reading', 0), e('2026-12-03', 'reading', 20)];
+    const t = totalsOf(days);
+    for (const d of ['2026-12-01', '2026-12-02', '2026-12-03']) expect(markFor(t, [], d, 'reading')).toBe('done');
+    expect(markFor(t, [], '2026-12-04', 'reading')).toBe('none');
+    expect(goalDays(t, [], days, 'reading')).toBe(1);
+  });
   it('counts only finished habits', () => {
-    const t = totalsOf([e('2026-12-01', 'water', 64), e('2026-12-01', 'exercise', 1), e('2026-12-01', 'reading', 3)]);
+    const t = totalsOf([e('2026-12-01', 'water', 64), e('2026-12-01', 'exercise', 1), e('2026-12-01', 'language', 0)]);
     expect(doneCount(t, [], '2026-12-01')).toBe(2);
   });
   it('treats exercise as one yes, whatever was listed or set as a goal before', () => {
@@ -58,7 +65,7 @@ describe('marks', () => {
     expect(doneCount(t, old, '2026-12-01')).toBe(1);
   });
   it('does not break a streak on an unfinished today', () => {
-    const t = totalsOf([e('2026-12-01', 'reading', 20), e('2026-12-02', 'reading', 25), e('2026-12-03', 'reading', 5)]);
+    const t = totalsOf([e('2026-12-01', 'reading', 20), e('2026-12-02', 'reading', 25)]);
     expect(streak(t, [], 'reading', '2026-12-03')).toBe(2);
     expect(streak(t, [], 'reading', '2026-12-04')).toBe(0);
   });
@@ -338,6 +345,15 @@ describe('storage', () => {
     await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
     await setMeasure('language', day, 'minutes', undefined);
     expect(await db.entries.count()).toBe(0);
+  });
+  it('says yes to reading without adding pages, and takes it all back', async () => {
+    await sayRead('2026-12-01');
+    await addEntry({ date: '2026-12-01', habit: 'reading', amount: 10 });
+    await addEntry({ date: '2026-12-01', habit: 'water', amount: 8 });
+    await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
+    expect(totalFor(totalsOf(await db.entries.toArray()), '2026-12-01', 'reading')).toBe(10);
+    await clearReading('2026-12-01');
+    expect(await db.entries.count()).toBe(1);
   });
   it('notes how a language was studied without changing the yes', async () => {
     const day = '2026-12-01';

@@ -27,6 +27,8 @@ export interface Habit {
     /** The details can be filled in without a yes. Otherwise they appear after it. */
     always?: boolean;
   };
+  /** Any entry makes the day a yes, however small. The goal is then only something to aim for. */
+  anyCounts?: { yes: string };
   /** One-tap amounts. */
   quick: number[];
 }
@@ -34,7 +36,7 @@ export interface Habit {
 /** The order here is the order everywhere, including on the main grid. */
 export const HABITS: Habit[] = [
   { id: 'exercise', name: 'Exercise', unit: ['exercise', 'exercises'], defaultGoal: 1, yesNo: { yes: 'Yes, I exercised' }, quick: [] },
-  { id: 'reading', name: 'Reading', unit: ['page', 'pages'], defaultGoal: 20, quick: [5, 10, 20] },
+  { id: 'reading', name: 'Reading', unit: ['page', 'pages'], defaultGoal: 20, anyCounts: { yes: 'Yes, I read' }, quick: [5, 10, 20] },
   {
     id: 'language',
     name: 'Language',

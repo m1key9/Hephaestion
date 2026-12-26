@@ -22,7 +22,8 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
   const light = (d: string) => habit.id === 'language' && log.appOnly.has(d);
   const total = totalFor(totals, day, habit.id);
   const goal = goalOn(goals, habit.id, day);
-  const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id).sort((a, b) => a.at - b.at);
+  const answer = habit.anyCounts ? (markFor(totals, goals, day, habit.id) === 'done' ? 'Yes' : 'No') : habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total;
+  const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id && e.amount > 0).sort((a, b) => a.at - b.at);
   const run = streak(totals, goals, habit.id, today);
   const doneDays = new Set(
     log.entries
@@ -60,9 +61,9 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
         </div>
         <div className="score">
-          {(!habit.optional || total > 0) && <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>}
+          {(!habit.optional || total > 0) && <strong>{answer}</strong>}
           {habit.id === 'language' && <LanguageGoal goal={log.settings.languageGoal} />}
-          {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} today={today} />}
+          {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} total={total} today={today} />}
         </div>
         <LogForm key={day} habit={habit} log={log} day={day} today={today} />
         {!habit.yesNo && entries.length > 0 && (
@@ -129,7 +130,7 @@ function LanguageGoal({ goal }: { goal: string }) {
   );
 }
 
-function GoalEditor({ habit, goal, today }: { habit: Habit; goal: number; today: string }) {
+function GoalEditor({ habit, goal, total, today }: { habit: Habit; goal: number; total: number; today: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const value = parseAmount(draft ?? '');
 
@@ -137,7 +138,7 @@ function GoalEditor({ habit, goal, today }: { habit: Habit; goal: number; today:
     return (
       <button className="goal" onClick={() => setDraft(String(goal))}>
         <span>
-          of {goal} {unitFor(habit, goal)}
+          {habit.anyCounts ? `${total >= goal ? 'Goal met: ' : 'Goal: '}${total} of` : 'of'} {goal} {unitFor(habit, goal)}
         </span>
         <u>Change goal</u>
       </button>

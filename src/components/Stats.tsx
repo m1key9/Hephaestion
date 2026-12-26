@@ -3,7 +3,7 @@ import type { Log } from '../App';
 import { dayKey, shiftDay, toDate } from '../lib/dates';
 import { progress } from '../lib/db';
 import { HABITS, STUDIES, type HabitId } from '../lib/habits';
-import { allTime, byLabel, daysBetween, fullDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
+import { allTime, byLabel, daysBetween, fullDays, goalDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
 import { Arrow } from './MonthGrid';
 import { YearGrid } from './YearGrid';
 
@@ -42,7 +42,7 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
       }
       case 'reading': {
         const finished = log.books.filter((b) => progress(b, entries).percent === 100).length;
-        return { big: num(total), unit: total === 1 ? 'page read' : 'pages read', rows: [['Books finished', num(finished)], ...goalRows] };
+        return { big: num(total), unit: total === 1 ? 'page read' : 'pages read', rows: [['Days read', num(days)], goalRows[1], ['Days page goal met', num(goalDays(totals, goals, entries, habit))], ['Books finished', num(finished)]] };
       }
       case 'walking':
       case 'meditating': {
