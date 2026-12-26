@@ -10,6 +10,7 @@ A simple daily habit tracker, used only on the owner's iPhone from the Home Scre
 December 2026; the earlier app is in git history only.
 - Four habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, each asking just weight in lb, sets and reps, prefilled from last time), reading (pages; books with cover, title, author, total pages and percent through), language (minutes, per language), water (ounces).
 - Main month grid: each day's four corners are the four habits. Habit page: an X per day the goal was met, half an X if under.
+- All-time stats page: totals per habit, best streaks, times per exercise, minutes per language. Worked out from the entries, never stored.
 - Goals are stored with the date they start from, so changing one never alters past days.
 - All data is on the phone, in the Dexie database `hephaestion-habits`. No server, no accounts, no Claude calls.
   Never change the schema without a Dexie version upgrade: the phone holds the only copy.
