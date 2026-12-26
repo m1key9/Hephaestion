@@ -257,14 +257,36 @@ footer { padding-top: 14px; }
 /* ---- all time ---- */
 
 .since { padding-top: 14px; color: var(--dim); }
-.stat { margin-top: 22px; border-top: 4px solid var(--accent); padding-top: 10px; }
-.stat h2 { color: var(--accent); }
-.big { display: flex; align-items: flex-end; gap: 10px; padding: 12px 0 22px; font-weight: 500; line-height: 1.1; }
-.big strong { font-size: 76px; font-weight: 300; letter-spacing: -0.035em; line-height: 0.8; font-variant-numeric: tabular-nums; }
-.big.long strong { font-size: 58px; }
-.stat dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--edge); }
-.stat dt { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
-.stat dd { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.totals { display: grid; gap: 3px; padding-top: 14px; }
+.totals section { background: var(--slab); border-left: 4px solid var(--accent); }
+.totals button { width: 100%; min-height: 58px; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.totals strong { margin-right: 4px; font-size: 30px; font-weight: 300; letter-spacing: -0.035em; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.totals svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--dim); stroke-width: 1.75; }
+.totals dl { padding: 0 12px 8px; }
+.totals dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--edge); }
+.totals dt { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
+.totals dd { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* The choice of habit stays in reach while the months scroll by. */
+.which {
+  position: sticky; top: 0; z-index: 2; display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none;
+  margin: 28px -14px 0; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; background: var(--ground);
+}
+.which::-webkit-scrollbar { display: none; }
+.which .choice { flex: none; }
+.which .choice[data-habit][aria-pressed='true'] { background: var(--accent); }
+.months section { padding-top: 22px; }
+.months h2 { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; }
+.months h2 span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+.dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dot { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.dot[data-mark='done'] { background: var(--accent); color: var(--ground); font-weight: 500; }
+.dot[data-mark='part'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.dot.later { color: var(--edge); }
+.dot.many { align-content: center; gap: 3px; border-radius: 0; background: var(--slab); line-height: 1; }
+.dot.many.later { background: none; }
+.dot.many span { display: grid; grid-template-columns: repeat(3, 8px); gap: 2px; height: 18px; }
+.dot.many i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 footer .text { margin-left: -8px; }
 .prose { display: grid; gap: 12px; padding-top: 24px; }

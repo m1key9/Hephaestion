@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
+import { isDay, monthCells, monthsBack, shiftDay, shiftMonth } from './dates';
 import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
@@ -15,6 +15,11 @@ describe('dates', () => {
     expect(cells.slice(0, 3)).toEqual([null, null, '2026-12-01']);
     expect(cells.at(-1)).toBe('2026-12-31');
     expect(monthCells('2028-02').filter(Boolean)).toHaveLength(29);
+  });
+  it('lists months newest first, back to the January of the first year', () => {
+    const months = monthsBack('2026-12-26', '2027-02-03');
+    expect(months).toHaveLength(14);
+    expect([months[0], months[1], months[2], months.at(-1)]).toEqual(['2027-02', '2027-01', '2026-12', '2026-01']);
   });
   it('steps over month and year ends', () => {
     expect(shiftDay('2027-01-01', -1)).toBe('2026-12-31');

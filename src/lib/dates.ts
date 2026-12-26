@@ -37,3 +37,11 @@ export const monthName = (month: string) => toDate(`${month}-01`).toLocaleDateSt
 
 export const dayLabel = (day: string) =>
   toDate(day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** Every month from the January before the first day up to today's month, newest first. */
+export function monthsBack(first: string, today: string): string[] {
+  const start = `${first.slice(0, 4)}-01`;
+  const months: string[] = [];
+  for (let m = monthOf(today); m >= start; m = shiftMonth(m, -1)) months.push(m);
+  return months;
+}

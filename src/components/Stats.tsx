@@ -1,15 +1,18 @@
+import { useState } from 'react';
 import type { Log } from '../App';
 import { dayKey, shiftDay, toDate } from '../lib/dates';
 import { progress } from '../lib/db';
 import { HABITS, type HabitId } from '../lib/habits';
 import { allTime, byLabel, daysBetween, fullDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
 import { Arrow } from './MonthGrid';
+import { YearGrid } from './YearGrid';
 
 const num = (n: number) => n.toLocaleString('en-US');
 const count = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
-/** Everything logged so far, one block per habit. */
+/** Everything logged so far: one line per habit that opens for the details, then every day as dots. */
 export function Stats({ log, back }: { log: Log; back: () => void }) {
+  const [open, setOpen] = useState<HabitId | null>(null);
   const { entries, goals, totals } = log;
   const first = entries.reduce((a, e) => (a && a < e.date ? a : e.date), '');
   const today = dayKey(new Date());
@@ -59,7 +62,7 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
         const minutes = sumOf(entries, habit, 'minutes');
         return {
           big: num(days),
-          unit: days === 1 ? 'day goal met' : 'days goal met',
+          unit: days === 1 ? 'day of language' : 'days of language',
           rows: [goalRows[1], ...(minutes > 0 ? [['Time studied', hoursAndMinutes(minutes)] as [string, string]] : [])],
         };
       }
@@ -85,25 +88,35 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
           ? `Since ${toDate(first).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. ${count(complete, 'day')} with all four daily habits done.`
           : 'Nothing logged yet. Your totals will build up here.'}
       </p>
-      {HABITS.map((h) => {
-        const { big, unit, rows } = block(h.id);
-        return (
-          <section key={h.id} className="stat" data-habit={h.id} aria-label={h.name}>
-            <h2>{h.name}</h2>
-            <p className={`big${big.length > 6 ? ' long' : ''}`}>
-              <strong>{big}</strong> {unit}
-            </p>
-            <dl>
-              {rows.map(([name, value], i) => (
-                <div key={i}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        );
-      })}
+      <div className="totals">
+        {HABITS.map((h) => {
+          const { big, unit, rows } = block(h.id);
+          const isOpen = open === h.id;
+          return (
+            <section key={h.id} data-habit={h.id}>
+              <button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : h.id)}>
+                <span>
+                  <strong>{big}</strong> {unit}
+                </span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={isOpen ? 'M4 12h16' : 'M4 12h16M12 4v16'} />
+                </svg>
+              </button>
+              {isOpen && (
+                <dl>
+                  {rows.map(([name, value], i) => (
+                    <div key={i}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <YearGrid log={log} first={first || today} today={today} />
     </main>
   );
 }

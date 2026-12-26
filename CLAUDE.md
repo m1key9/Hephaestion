@@ -11,7 +11,7 @@ December 2026; the earlier app is in git history only.
 - Four daily habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, logged set by set the way the Strong app does: last time shown, tick when done, warm-up/drop/failure sets, rest timer, saved workouts, history; `library.ts` is the built-in list to pick from), reading (pages; books with cover, title, author, total pages and percent through), language (a goal in the owner's words, yes or no; minutes optional and never decide the yes), water (ounces).
 - Two optional habits, done a few times a week: walking (minutes, miles) and meditating (minutes). They never count towards a complete day, never read as missed and have no streaks.
 - Main month grid: a day's four corners are the daily habits, with a strip along the bottom for optional ones done. Habit page: an X per day the goal was met, half an X if under.
-- All-time stats page: totals per habit, best streaks, times per exercise, minutes and miles. Worked out from the entries, never stored.
+- All-time stats page: one line per habit that expands for streaks, exercise counts, gallons and so on, then a tall run of month calendars with a dot per day done, for one habit or all. Worked out from the entries, never stored.
 - Goals are stored with the date they start from, so changing one never alters past days.
 - All data is on the phone, in the Dexie database `hephaestion-habits`. No server, no accounts, no Claude calls.
   Never change the schema without a Dexie version upgrade: the phone holds the only copy.
