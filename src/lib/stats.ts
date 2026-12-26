@@ -28,9 +28,11 @@ export function goalOn(goals: Goal[], habit: HabitId, day: string): number {
 
 export function markFor(t: Totals, goals: Goal[], day: string, habit: HabitId): Mark {
   const total = totalFor(t, day, habit);
+  const { yesNo, anyCounts } = habitById(habit)!;
+  if (anyCounts) return t.has(key(day, habit)) ? 'done' : 'none';
   // A day with an entry but no total has optional numbers and no yes.
-  if (total <= 0) return t.has(key(day, habit)) ? 'part' : 'none';
-  return total >= goalOn(goals, habit, day) ? 'done' : 'part';
+  if (yesNo) return total > 0 ? 'done' : t.has(key(day, habit)) ? 'part' : 'none';
+  return total >= goalOn(goals, habit, day) ? 'done' : 'none';
 }
 
 /** How many of the daily habits were done. The optional ones don't count either way. */
@@ -89,6 +91,10 @@ export const milesCovered = (entries: Entry[]) =>
 
 export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
   [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === DAILY.length).length;
+
+/** Days the number itself was reached, whether or not less would have counted. */
+export const goalDays = (t: Totals, goals: Goal[], entries: Entry[], habit: HabitId) =>
+  [...new Set(entries.filter((e) => e.habit === habit).map((e) => e.date))].filter((d) => totalFor(t, d, habit) >= goalOn(goals, habit, d)).length;
 
 export const sumOf = (entries: Entry[], habit: HabitId, key: Measure) =>
   Math.round(entries.reduce((n, e) => n + (e.habit === habit ? (e[key] ?? 0) : 0), 0) * 10) / 10;

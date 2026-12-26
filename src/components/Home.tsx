@@ -14,10 +14,12 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
     return (
       <li key={h.id}>
         <button data-habit={h.id} data-mark={markFor(totals, goals, day, h.id)} onClick={() => open(h.id)}>
-          <span className="fill" style={{ transform: `scaleX(${Math.min(1, total / goal)})` }} />
+          <span className="fill" style={{ transform: `scaleX(${markFor(totals, goals, day, h.id) === 'done' ? 1 : Math.min(1, total / goal)})` }} />
           <span className="name">{h.name}</span>
           <span className="amount">
-            {h.yesNo ? (
+            {h.anyCounts ? (
+              <b>{markFor(totals, goals, day, h.id) !== 'done' ? 'No' : total > 0 ? `Yes, ${total} ${unitFor(h, total)}` : 'Yes'}</b>
+            ) : h.yesNo ? (
               <b>{total > 0 ? 'Yes' : h.optional ? '' : 'No'}</b>
             ) : (
               <>

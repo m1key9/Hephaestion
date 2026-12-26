@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Log } from '../App';
-import { addEntry, parseAmount } from '../lib/db';
-import type { Habit } from '../lib/habits';
+import { addEntry, clearReading, parseAmount, sayRead } from '../lib/db';
+import { unitFor, type Habit } from '../lib/habits';
 import { BookPanel } from './BookPanel';
 import { ExerciseForm } from './ExerciseForm';
 import { YesForm } from './YesForm';
@@ -23,7 +23,16 @@ function AmountForm({ habit, log, day }: Props) {
   const { settings } = log;
   const [custom, setCustom] = useState('');
   const book = log.books.find((b) => b.id === settings.bookId);
+  const [sure, setSure] = useState(false);
   const value = parseAmount(custom);
+  const entries = log.entries.filter((e) => e.habit === habit.id && e.date === day);
+  const logged = entries.reduce((n, e) => n + e.amount, 0);
+
+  const undo = async () => {
+    if (logged > 0 && !sure) return setSure(true);
+    setSure(false);
+    await clearReading(day);
+  };
 
   const add = (amount: number) => {
     const about = habit.id === 'reading' && book ? { label: book.title, bookId: book.id } : {};
@@ -37,7 +46,13 @@ function AmountForm({ habit, log, day }: Props) {
   };
   return (
     <div className="log">
+      {habit.anyCounts && entries.length === 0 && (
+        <button className="solid wide" onClick={() => sayRead(day)}>
+          {habit.anyCounts.yes}
+        </button>
+      )}
       {habit.id === 'reading' && <BookPanel log={log} book={book} />}
+      {habit.anyCounts && <p className="ask">How many {habit.unit[1]}? (optional)</p>}
       <div className="quick">
         {habit.quick.map((n) => (
           <button key={n} className="solid" aria-label={`Add ${n} ${habit.unit[1]}`} onClick={() => add(n)}>
@@ -57,6 +72,11 @@ function AmountForm({ habit, log, day }: Props) {
           Add
         </button>
       </form>
+      {habit.anyCounts && entries.length > 0 && (
+        <button className="text undo" onClick={undo}>
+          {sure ? `Tap again to remove the ${logged} ${unitFor(habit, logged)} too` : 'Change to no'}
+        </button>
+      )}
     </div>
   );
 }

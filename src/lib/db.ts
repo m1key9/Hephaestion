@@ -7,7 +7,8 @@ import { ALL_FIELDS, blankSets, hasNumbers, kindsOf, type ExerciseSet, type SetK
 /**
  * One thing logged. A day's total is the sum of its entries.
  * Walking, meditating and language have a single entry a day, with an amount of 1 for a yes. An amount of 0
- * means that only the optional numbers were filled in.
+ * means that only the optional numbers were filled in. Reading's amounts are pages, and an amount
+ * of 0 is a plain yes with no pages given.
  */
 export interface Entry {
   id: string;
@@ -260,6 +261,13 @@ export const setMeasure = (habit: HabitId, date: string, key: Measure, value: nu
     return next;
   });
 
+// ---- reading ----
+
+export const sayRead = (date: string) => db.entries.put({ id: dayEntryId('reading', date), date, habit: 'reading', amount: 0, at: Date.now() });
+
+/** Takes back the day's yes, along with any pages logged. */
+export const clearReading = (date: string) => db.entries.where('date').equals(date).filter((e) => e.habit === 'reading').delete();
+
 // ---- exercise ----
 // Exercise is a yes for the day. An entry with no label is a plain yes; named ones are the details under it.
 
@@ -420,7 +428,7 @@ const isKind = (k: unknown) => k === undefined || k === null || k === 'warmup' |
 const validSet = (s: ExerciseSet) =>
   !!s && typeof s.id === 'string' && isKind(s.kind) && ALL_FIELDS.every((f) => s[f] === undefined || (isNumber(s[f]) && s[f] >= 0));
 const validEntry = (e: Entry) =>
-  !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && (isAmount(e.amount) || (e.amount === 0 && isAmount(e.minutes ?? e.miles))) &&
+  !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && (isAmount(e.amount) || (e.amount === 0 && (e.habit === 'reading' || isAmount(e.minutes ?? e.miles)))) &&
   (e.minutes === undefined || isAmount(e.minutes)) && (e.miles === undefined || isAmount(e.miles)) &&
   typeof e.at === 'number' && isText(e.label) && isText(e.detail) && isText(e.bookId) &&
   (e.study === undefined || all(e.study, (x: Study) => STUDIES.some((s) => s.id === x))) &&

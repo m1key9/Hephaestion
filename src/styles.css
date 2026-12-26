@@ -141,6 +141,7 @@ h3 { font-size: 21px; font-weight: 400; overflow-wrap: anywhere; }
 /* ---- controls ---- */
 
 label { display: block; font-size: 14px; color: var(--dim); padding-bottom: 4px; }
+.ask { font-size: 14px; color: var(--dim); margin-bottom: -6px; }
 small { font-size: 14px; color: var(--dim); }
 .log { display: grid; gap: 12px; }
 .field { display: grid; gap: 8px; }
