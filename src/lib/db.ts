@@ -54,6 +54,20 @@ export const addEntry = (e: Omit<Entry, 'id' | 'at'>) => db.entries.add({ ...e, 
 
 export const removeEntry = (id: string) => db.entries.delete(id);
 
+// Exercise is a yes for the day. An entry with no label is a plain yes; named ones are the details under it.
+
+/** Removes one exercise but keeps the day's yes, even if it was the last one listed. */
+export const removeExercise = (e: Entry) =>
+  db.transaction('rw', db.entries, async () => {
+    await db.entries.delete(e.id);
+    const left = await db.entries.where('date').equals(e.date).filter((x) => x.habit === 'exercise').count();
+    if (left === 0) await addEntry({ date: e.date, habit: 'exercise', amount: 1 });
+  });
+
+/** Takes back the day's yes, along with anything listed under it. */
+export const clearExercise = (date: string) =>
+  db.entries.where('date').equals(date).filter((e) => e.habit === 'exercise').delete();
+
 export const setGoal = (habit: HabitId, from: string, value: number) => db.goals.put({ habit, from, value });
 
 export const saveSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => db.settings.put({ key, value });

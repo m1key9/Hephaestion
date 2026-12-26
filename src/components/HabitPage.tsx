@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Calendar, Log } from '../App';
 import { dayLabel, monthName, monthOf } from '../lib/dates';
-import { parseAmount, removeEntry, setGoal } from '../lib/db';
+import { parseAmount, removeEntry, removeExercise, setGoal } from '../lib/db';
 import { unitFor, type Habit } from '../lib/habits';
 import { goalOn, markFor, streak, totalFor } from '../lib/stats';
 import { LogForm } from './LogForm';
@@ -21,7 +21,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
   const { month, day, today } = calendar;
   const total = totalFor(totals, day, habit.id);
   const goal = goalOn(goals, habit.id, day);
-  const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id).sort((a, b) => a.at - b.at);
+  const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id && (!habit.yesNo || e.label)).sort((a, b) => a.at - b.at);
   const run = streak(totals, goals, habit.id, today);
   const doneDays = new Set(
     log.entries
@@ -58,18 +58,18 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
         </div>
         <div className="score">
-          <strong>{total}</strong>
-          <GoalEditor key={goal} habit={habit} goal={goal} today={today} />
+          <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>
+          {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} today={today} />}
         </div>
-        <LogForm key={day} habit={habit} log={log} day={day} remaining={goal - total} />
+        <LogForm key={day} habit={habit} log={log} day={day} />
         {entries.length > 0 && (
           <ul className="entries">
             {entries.map((e) => (
               <li key={e.id}>
                 <span>
-                  {habit.id === 'exercise' ? (
+                  {habit.yesNo ? (
                     <>
-                      <b>{e.label ?? 'Exercised'}</b> {e.detail}
+                      <b>{e.label}</b> {e.detail}
                     </>
                   ) : (
                     <>
@@ -80,7 +80,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
                     </>
                   )}
                 </span>
-                <button className="text" aria-label={`Remove ${e.label ?? e.amount}`} onClick={() => removeEntry(e.id)}>
+                <button className="text" aria-label={`Remove ${e.label ?? e.amount}`} onClick={() => (habit.yesNo ? removeExercise(e) : removeEntry(e.id))}>
                   Remove
                 </button>
               </li>

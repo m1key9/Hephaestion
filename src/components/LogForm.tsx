@@ -1,18 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import type { Log } from '../App';
-import { addEntry, parseAmount, saveSetting } from '../lib/db';
+import { addEntry, clearExercise, parseAmount, saveSetting } from '../lib/db';
 import type { Habit } from '../lib/habits';
 
 interface Props {
   habit: Habit;
   log: Log;
   day: string;
-  /** What is left to reach the goal. Zero or less once it is met. */
-  remaining: number;
 }
 
 export function LogForm(props: Props) {
-  return props.habit.id === 'exercise' ? <ExerciseForm {...props} /> : <AmountForm {...props} />;
+  return props.habit.yesNo ? <ExerciseForm {...props} /> : <AmountForm {...props} />;
 }
 
 function AmountForm({ habit, log, day }: Props) {
@@ -133,10 +131,27 @@ function LanguagePicker({ languages, current }: { languages: string[]; current: 
   );
 }
 
-function ExerciseForm({ log, day, remaining }: Props) {
+function ExerciseForm({ log, day }: Props) {
   const [name, setName] = useState('');
   const [detail, setDetail] = useState('');
+  const [sure, setSure] = useState(false);
   const label = name.trim();
+  const logged = log.entries.filter((e) => e.habit === 'exercise' && e.date === day);
+  const listed = logged.filter((e) => e.label).length;
+
+  if (logged.length === 0) {
+    return (
+      <button className="solid wide" onClick={() => addEntry({ date: day, habit: 'exercise', amount: 1 })}>
+        Yes, I exercised
+      </button>
+    );
+  }
+
+  const undo = async () => {
+    if (listed > 0 && !sure) return setSure(true);
+    setSure(false);
+    await clearExercise(day);
+  };
 
   // The last few different exercises, newest first, to log again with one tap.
   const recent = [
@@ -159,7 +174,7 @@ function ExerciseForm({ log, day, remaining }: Props) {
   return (
     <div className="log">
       <form className="field" onSubmit={submit}>
-        <label htmlFor="exercise">What did you do?</label>
+        <label htmlFor="exercise">What did you do? (optional)</label>
         <input id="exercise" placeholder="Push-ups" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
         {recent.length > 0 && (
           <div className="choices" role="group" aria-label="Recent exercises">
@@ -183,11 +198,9 @@ function ExerciseForm({ log, day, remaining }: Props) {
           </button>
         </div>
       </form>
-      {remaining > 0 && (
-        <button className="line wide" onClick={() => addEntry({ date: day, habit: 'exercise', amount: remaining })}>
-          Just mark it done
-        </button>
-      )}
+      <button className="text undo" onClick={undo}>
+        {sure ? `Tap again to remove ${listed === 1 ? 'the exercise' : `all ${listed} exercises`} too` : 'Change to no'}
+      </button>
     </div>
   );
 }

@@ -154,6 +154,8 @@ input::placeholder { color: #85858b; opacity: 1; }
 .choice[aria-pressed='true'] { background: var(--bone); color: var(--ground); }
 .text { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
 
+.undo { justify-self: start; margin-left: -8px; }
+
 .entries { margin-top: 18px; border-top: 2px solid var(--edge); }
 .entries li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; border-bottom: 1px solid var(--slab); }
 .entries span { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }

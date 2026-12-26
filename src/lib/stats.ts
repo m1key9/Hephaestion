@@ -20,6 +20,7 @@ export const totalFor = (t: Totals, day: string, habit: HabitId) => t.get(key(da
  * never rewrites the past. Days before the first change use the starting goal.
  */
 export function goalOn(goals: Goal[], habit: HabitId, day: string): number {
+  if (habitById(habit)!.yesNo) return 1;
   let best: Goal | undefined;
   for (const g of goals) if (g.habit === habit && g.from <= day && (!best || g.from > best.from)) best = g;
   return best?.value ?? habitById(habit)!.defaultGoal;
