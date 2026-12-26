@@ -15,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'Hephaestion',
         short_name: 'Hephaestion',
-        description: 'Exercise, reading, language and water, one day at a time.',
+        description: 'Exercise, walking, reading, language and water, one day at a time.',
         theme_color: '#0c0c0d',
         background_color: '#0c0c0d',
         display: 'standalone',

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
 import { allTime, byLabel, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
@@ -36,6 +36,11 @@ describe('marks', () => {
     expect(goalOn(goals, 'water', '2026-12-09')).toBe(64);
     expect(goalOn(goals, 'water', '2026-12-10')).toBe(100);
   });
+  it('marks a day with minutes but no yes as half done', () => {
+    const t = totalsOf([{ ...e('2026-12-01', 'language', 0), minutes: 10 }, e('2026-12-02', 'language', 1)]);
+    expect(markFor(t, [], '2026-12-01', 'language')).toBe('part');
+    expect(markFor(t, [], '2026-12-02', 'language')).toBe('done');
+  });
   it('counts only finished habits', () => {
     const t = totalsOf([e('2026-12-01', 'water', 64), e('2026-12-01', 'exercise', 1), e('2026-12-01', 'reading', 3)]);
     expect(doneCount(t, [], '2026-12-01')).toBe(2);
@@ -59,14 +64,16 @@ describe('all time', () => {
     { ...e('2026-12-01', 'exercise', 1), label: 'Squats', sets: [{ id: 'a', weight: 100, reps: 5 }, { id: 'b', weight: 100, reps: 10 }] },
     { ...e('2026-12-02', 'exercise', 1), label: 'squats', sets: [{ id: 'c', weight: 100 }] },
     { ...e('2026-12-02', 'exercise', 1), label: 'Push-ups', sets: [{ id: 'd', reps: 12 }] },
-    e('2026-12-01', 'reading', 20), e('2026-12-01', 'language', 30),
+    e('2026-12-01', 'reading', 20), e('2026-12-01', 'language', 1),
   ];
   const t = totalsOf(log);
   it('totals a habit and finds its longest streak across a month end', () => {
     expect(allTime(t, [], log, 'water')).toEqual({ total: 272, days: 4, bestStreak: 3 });
     expect(allTime(t, [], log, 'exercise').days).toBe(2);
     expect(allTime(t, [], [], 'reading')).toEqual({ total: 0, days: 0, bestStreak: 0 });
-    expect(fullDays(t, [], log)).toBe(1);
+    // Complete with four habits before walking was added, but not after.
+    expect(fullDays(t, [], log, '2026-12-02')).toBe(1);
+    expect(fullDays(t, [], log, '2026-12-01')).toBe(0);
   });
   it('groups exercises and adds up only complete lifts', () => {
     expect(byLabel(log, 'exercise')).toEqual([{ label: 'Squats', total: 2 }, { label: 'Push-ups', total: 1 }]);
@@ -153,7 +160,8 @@ async function expectVersion1Kept() {
   expect(books.map((b) => b.title)).toEqual(['The Odyssey']);
   expect((await db.entries.get('4'))!.bookId).toBe(books[0].id);
   expect((await db.settings.get('bookId'))!.value).toBe(books[0].id);
-  expect((await db.settings.get('language'))!.value).toBe('Latin');
+  expect(await db.settings.get('language')).toBeUndefined();
+  expect((await db.settings.get('languageGoal'))!.value).toBe('30 minutes');
 }
 
 describe('coming from version 1', () => {
@@ -198,6 +206,40 @@ describe('coming from version 1', () => {
     await check();
     await Promise.all(db.tables.map((t) => t.clear()));
     await importBackup({ app: 'hephaestion-habits', version: 2, goals: [], settings: [], books: [], exercises: [], entries: rows });
+    await check();
+  });
+  it('turns version 3 language minutes into a yes for days that met the goal of the time', async () => {
+    const min = (id: string, date: string, amount: number, label: string): Entry => ({ ...e(date, 'language', amount), id, label });
+    const rows = [
+      min('1', '2026-12-01', 15, 'Greek'), min('2', '2026-12-01', 15, 'Latin'),
+      min('3', '2026-12-02', 20, 'French'),
+      min('4', '2026-12-10', 20, 'French'),
+      { ...e('2026-12-10', 'water', 16), id: '5' },
+    ];
+    const goals = [{ habit: 'language', from: '2026-12-05', value: 20 }];
+    const check = async () => {
+      expect(await db.entries.count()).toBe(4);
+      expect(await db.entries.get('language|2026-12-01')).toMatchObject({ amount: 1, minutes: 30, detail: 'Greek 15 min, Latin 15 min' });
+      expect(await db.entries.get('language|2026-12-02')).toMatchObject({ amount: 0, minutes: 20 });
+      expect(await db.entries.get('language|2026-12-10')).toMatchObject({ amount: 1, minutes: 20 });
+      expect((await db.settings.get('languageGoal'))!.value).toBe('20 minutes');
+      expect(isDay((await db.settings.get('walkingFrom'))!.value)).toBe(true);
+      expect(await db.settings.get('languages')).toBeUndefined();
+    };
+    db.close();
+    await Dexie.delete('hephaestion-habits');
+    const old = new Dexie('hephaestion-habits');
+    old.version(3).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key', books: 'id', exercises: 'name', workouts: 'id' });
+    await old.table('entries').bulkAdd(rows);
+    await old.table('goals').bulkAdd(goals);
+    await old.table('settings').add({ key: 'languages', value: ['Greek'] });
+    old.close();
+    await db.open();
+    await check();
+    await Promise.all(db.tables.map((t) => t.clear()));
+    const file = { app: 'hephaestion-habits', version: 3, goals, settings: [], entries: rows };
+    await importBackup(file);
+    await importBackup(file);
     await check();
   });
   it('restores a version 1 backup the same way, even twice', async () => {
@@ -259,9 +301,24 @@ describe('storage', () => {
     expect(await db.exercises.count()).toBe(0);
     expect((await db.entries.toArray())[0].label).toBe('10x push-ups');
   });
+  it('keeps one entry a day for walking and language', async () => {
+    const day = '2026-12-01';
+    await setYes('walking', day, true);
+    await setMeasure('walking', day, 'miles', 1.5);
+    expect(await db.entries.get(`walking|${day}`)).toMatchObject({ amount: 1, miles: 1.5 });
+    await setYes('walking', day, false);
+    expect(await db.entries.count()).toBe(0);
+    await setMeasure('language', day, 'minutes', 25);
+    await setYes('language', day, true);
+    await setYes('language', day, false);
+    expect(await db.entries.toArray()).toMatchObject([{ amount: 0, minutes: 25 }]);
+    await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
+    await setMeasure('language', day, 'minutes', undefined);
+    expect(await db.entries.count()).toBe(0);
+  });
   it('round-trips a backup without duplicating', async () => {
-    await addEntry({ date: '2026-12-01', habit: 'language', amount: 15, label: 'Greek' });
-    await setGoal('language', '2026-12-01', 45);
+    await addEntry({ date: '2026-12-01', habit: 'reading', amount: 15, label: 'Emma' });
+    await setGoal('reading', '2026-12-01', 45);
     await saveBook({ title: 'The Odyssey', author: 'Homer', pages: 300, start: 0, cover: 'data:image/jpeg;base64,AA' });
     await logExercise('2026-12-01', 'Squats', []);
     const file = JSON.parse(JSON.stringify(await exportBackup()));
@@ -269,7 +326,7 @@ describe('storage', () => {
     expect(await db.entries.count()).toBe(2);
     await Promise.all(db.tables.map((t) => t.clear()));
     await importBackup(file);
-    expect((await db.entries.toArray()).map((x) => x.label).sort()).toEqual(['Greek', 'Squats']);
+    expect((await db.entries.toArray()).map((x) => x.label).sort()).toEqual(['Emma', 'Squats']);
     expect((await db.books.toArray())[0]).toMatchObject({ author: 'Homer', cover: 'data:image/jpeg;base64,AA' });
     expect(await db.exercises.count()).toBe(1);
   });

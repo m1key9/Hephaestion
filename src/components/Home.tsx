@@ -1,13 +1,14 @@
 import type { Calendar, Log } from '../App';
 import { dayLabel, monthName } from '../lib/dates';
 import { HABITS, unitFor } from '../lib/habits';
-import { doneCount, goalOn, markFor, totalFor } from '../lib/stats';
+import { doneCount, goalOn, habitsOn, markFor, totalFor } from '../lib/stats';
 import { InstallHint } from './InstallHint';
 import { MonthGrid, MonthNav } from './MonthGrid';
 
 export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; open: (route: string) => void }) {
   const { totals, goals } = log;
   const { month, day, today } = calendar;
+  const from = log.settings.walkingFrom;
   return (
     <main className="page">
       <header className="home-head">
@@ -22,7 +23,7 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
 
       <MonthGrid
         calendar={calendar}
-        describe={(d) => `${doneCount(totals, goals, d)} of ${HABITS.length} done`}
+        describe={(d) => `${doneCount(totals, goals, d)} of ${habitsOn(totals, d, from).length} done`}
         render={(d) => (
           <span className="quads">
             {HABITS.map((h) => (
@@ -36,7 +37,7 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
         <div className="day-head">
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
           <span>
-            {doneCount(totals, goals, day)} of {HABITS.length}
+            {doneCount(totals, goals, day)} of {habitsOn(totals, day, from).length}
           </span>
         </div>
         <ul className="habits">

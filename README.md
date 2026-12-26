@@ -1,8 +1,8 @@
 # Hephaestion
 
-A daily habit tracker for the phone: exercise, reading, language and water.
+A daily habit tracker for the phone: exercise, walking, reading, language and water.
 
-- **Main grid.** Each day has four corners, one per habit. A finished habit fills its corner; one that fell short of the goal fills half.
+- **Main grid.** Each day has a part for each of the five habits. A finished habit fills its part; one that fell short of the goal fills half.
 - **Habit pages.** An X on every day the goal was met, half an X on days that fell short, and the place to log. Tap a past day to fill it in.
 - **Goals** can be changed at any time and apply from that day on, so earlier days keep their marks.
 

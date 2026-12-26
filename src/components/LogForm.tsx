@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import type { Log } from '../App';
-import { addEntry, parseAmount, saveSetting } from '../lib/db';
+import { addEntry, parseAmount } from '../lib/db';
 import type { Habit } from '../lib/habits';
 import { BookPanel } from './BookPanel';
 import { ExerciseForm } from './ExerciseForm';
+import { YesForm } from './YesForm';
 
 interface Props {
   habit: Habit;
@@ -13,19 +14,19 @@ interface Props {
 }
 
 export function LogForm(props: Props) {
-  return props.habit.yesNo ? <ExerciseForm log={props.log} day={props.day} today={props.today} /> : <AmountForm {...props} />;
+  const { habit, log, day, today } = props;
+  if (habit.id === 'exercise') return <ExerciseForm log={log} day={day} today={today} />;
+  return habit.yesNo ? <YesForm habit={habit} log={log} day={day} /> : <AmountForm {...props} />;
 }
 
 function AmountForm({ habit, log, day }: Props) {
   const { settings } = log;
   const [custom, setCustom] = useState('');
   const book = log.books.find((b) => b.id === settings.bookId);
-  const language = settings.languages.includes(settings.language) ? settings.language : settings.languages[0];
   const value = parseAmount(custom);
 
   const add = (amount: number) => {
-    const about =
-      habit.id === 'reading' && book ? { label: book.title, bookId: book.id } : habit.id === 'language' ? { label: language } : {};
+    const about = habit.id === 'reading' && book ? { label: book.title, bookId: book.id } : {};
     return addEntry({ date: day, habit: habit.id, amount, ...about });
   };
   const submit = async (e: FormEvent) => {
@@ -37,7 +38,6 @@ function AmountForm({ habit, log, day }: Props) {
   return (
     <div className="log">
       {habit.id === 'reading' && <BookPanel log={log} book={book} />}
-      {habit.id === 'language' && <LanguagePicker languages={settings.languages} current={language} />}
       <div className="quick">
         {habit.quick.map((n) => (
           <button key={n} className="solid" aria-label={`Add ${n} ${habit.unit[1]}`} onClick={() => add(n)}>
@@ -57,57 +57,6 @@ function AmountForm({ habit, log, day }: Props) {
           Add
         </button>
       </form>
-    </div>
-  );
-}
-
-function LanguagePicker({ languages, current }: { languages: string[]; current: string }) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const clean = name.trim();
-  const isNew = clean !== '' && !languages.some((l) => l.toLowerCase() === clean.toLowerCase());
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!isNew) return;
-    await saveSetting('languages', [...languages, clean]);
-    await saveSetting('language', clean);
-    setName('');
-    setEditing(false);
-  };
-
-  return (
-    <div className="field">
-      <div className="choices" role="group" aria-label="Language">
-        {languages.map((l) =>
-          editing ? (
-            <button
-              key={l}
-              className="choice"
-              disabled={languages.length === 1}
-              aria-label={`Remove ${l} from the list`}
-              onClick={() => saveSetting('languages', languages.filter((x) => x !== l))}
-            >
-              {l} ×
-            </button>
-          ) : (
-            <button key={l} className="choice" aria-pressed={l === current} onClick={() => saveSetting('language', l)}>
-              {l}
-            </button>
-          ),
-        )}
-        <button className="text" onClick={() => setEditing(!editing)}>
-          {editing ? 'Done' : 'Edit list'}
-        </button>
-      </div>
-      {editing && (
-        <form className="row" onSubmit={add}>
-          <input aria-label="New language" placeholder="New language" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="line" disabled={!isNew}>
-            Add
-          </button>
-        </form>
-      )}
     </div>
   );
 }
