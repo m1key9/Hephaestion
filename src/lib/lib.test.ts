@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, monthsBack, spanLabel, shiftDay, shiftMonth } from './dates';
-import { addEntry, addRecords, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { addEntry, addRecords, bookYears, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
@@ -317,6 +317,15 @@ describe('past records', () => {
     for (const bad of ['', 'hello', '{}', text.replace('2020-01-05', '2020-13-05'), text.replace('walking', 'water')]) {
       expect(() => readRecords(bad)).toThrow();
     }
+  });
+  it('sorts books into unfinished, then years, then undated', () => {
+    const b = (id: string, more: object) => ({ id, title: id, author: '', start: 0, at: 1, ...more });
+    const { reading, years } = bookYears(
+      [b('old', { finished: '2019-05-01' }), b('now', {}), b('early', { finished: '2020-01-01' }), b('late', { finished: '2020-06-01' }), b('undated', { pages: 10, start: 10 })],
+      [],
+    );
+    expect(reading.map((x) => x.id)).toEqual(['now']);
+    expect(years.map((y) => [y.year, y.books.map((x) => x.id)])).toEqual([['2020', ['late', 'early']], ['2019', ['old']], ['', ['undated']]]);
   });
   it('puts dates in words', () => {
     expect(spanLabel('2020-01-02', '2020-01-09')).toBe('Jan 2 to Jan 9, 2020');

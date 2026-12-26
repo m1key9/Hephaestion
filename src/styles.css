@@ -28,7 +28,7 @@
 [data-habit='water'] { --accent: #7b9bb0; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
-body { background: var(--ground); overscroll-behavior-y: none; }
+body { background: var(--ground); overscroll-behavior: none; overflow-x: clip; }
 ul { list-style: none; }
 
 button, input { font: inherit; color: inherit; background: none; border: 0; }
@@ -42,6 +42,9 @@ button:disabled { cursor: default; }
   margin: 0 auto;
   padding: 0 14px calc(env(safe-area-inset-bottom) + 24px);
 }
+
+/* Follows the finger a little during a swipe. */
+.page[data-drag] > :not(.tabs) { transform: translateX(var(--drag)); }
 
 h1, h2, h3, .year, .name, .score strong {
    font-weight: 300;
@@ -264,6 +267,12 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .shelf .cover { width: 44px; }
 .shelf .cover.blank { font-size: 9px; padding: 3px; }
 .shelf small { display: block; }
+.library { border: 0; padding-top: 24px; }
+.library h2 { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; }
+.library h2 span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+.library .cover { width: 60px; }
+.library .cover.blank { font-size: 11px; padding: 4px; }
+.add-book, .all-books { margin-top: 14px; }
 .book-form { display: grid; gap: 10px; }
 .cover-row > div { flex: 1; display: grid; gap: 6px; justify-items: stretch; }
 .found-note { padding: 8px 0; min-height: 36px; }

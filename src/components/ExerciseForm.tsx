@@ -125,7 +125,7 @@ function SaveWorkout({ log, listed, close }: { log: Log; listed: Entry[]; close:
   };
 
   return (
-    <form className="catalog" onSubmit={submit}>
+    <form className="catalog" data-draft={clean ? '' : undefined} onSubmit={submit}>
       <div className="exercise-head">
         <h3>Save as a workout</h3>
         <button type="button" className="text" onClick={close}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Books } from './components/Books';
 import { Data } from './components/Data';
 import { HabitPage } from './components/HabitPage';
 import { Home } from './components/Home';
@@ -7,6 +8,7 @@ import { Stats } from './components/Stats';
 import { dayKey, monthOf } from './lib/dates';
 import { db, type Book, type Entry, type Exercise, type Goal, type Settings, type Workout } from './lib/db';
 import { habitById } from './lib/habits';
+import { useSwipe } from './lib/swipe';
 import { appOnlyDays, totalsOf, type Totals } from './lib/stats';
 
 export interface Log {
@@ -30,6 +32,9 @@ export interface Calendar {
 }
 
 const DEFAULTS: Settings = { bookId: '', languageGoal: '30 minutes', installHintClosed: false, rest: 120, restUntil: 0 };
+
+/** Pages other than the habits and the two tabs. */
+const PAGES = ['books', 'data', 'stats'];
 
 /** Today's date, kept right when the app is left open past midnight or reopened the next day. */
 function useToday(): string {
@@ -101,6 +106,11 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [route]);
 
+  const habit = habitById(route);
+  const leave = () => back(habit?.tracking ? 'tracking' : '');
+  const inside = !!habit || PAGES.includes(route);
+  useSwipe(route, inside ? { right: leave } : route === 'tracking' ? { right: () => swap('') } : { left: () => swap('tracking') });
+
   if (!entries || !goals || !rows || !books || !exercises || !workouts) return null;
 
   const settings: Settings = { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
@@ -116,9 +126,9 @@ export default function App() {
     },
   };
 
-  const habit = habitById(route);
-  if (habit) return <HabitPage key={habit.id} habit={habit} log={log} calendar={calendar} back={() => back(habit.tracking ? 'tracking' : '')} />;
-  if (route === 'data') return <Data log={log} back={() => back()} />;
-  if (route === 'stats') return <Stats log={log} back={() => back()} />;
+  if (habit) return <HabitPage key={habit.id} habit={habit} log={log} calendar={calendar} open={open} back={leave} />;
+  if (route === 'books') return <Books log={log} back={leave} />;
+  if (route === 'data') return <Data log={log} back={leave} />;
+  if (route === 'stats') return <Stats log={log} back={leave} />;
   return <Home tab={route === 'tracking' ? 'tracking' : 'daily'} log={log} calendar={calendar} open={open} swap={swap} />;
 }

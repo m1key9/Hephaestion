@@ -60,7 +60,7 @@ function AmountForm({ habit, log, day }: Props) {
           </button>
         ))}
       </div>
-      <form className="row" onSubmit={submit}>
+      <form className="row" data-draft={custom.trim() ? '' : undefined} onSubmit={submit}>
         <input
           aria-label={`Other number of ${habit.unit[1]}`}
           inputMode="numeric"

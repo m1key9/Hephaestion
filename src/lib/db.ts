@@ -401,6 +401,19 @@ export const shelfOrder = (books: Book[]) =>
     !a.finished || !b.finished ? Number(!!a.finished) - Number(!!b.finished) || b.at - a.at : b.finished.localeCompare(a.finished) || b.at - a.at,
   );
 
+/** Unfinished books, then finished ones by the year they were finished. Those without a date come last. */
+export function bookYears(books: Book[], entries: Entry[]) {
+  const reading: Book[] = [];
+  const byYear = new Map<string, Book[]>();
+  for (const b of shelfOrder(books)) {
+    const year = b.finished?.slice(0, 4) ?? '';
+    if (progress(b, entries).percent !== 100) reading.push(b);
+    else byYear.set(year, [...(byYear.get(year) ?? []), b]);
+  }
+  const years = [...byYear].map(([year, list]) => ({ year, books: list })).sort((a, b) => b.year.localeCompare(a.year));
+  return { reading, years };
+}
+
 export const removeBook = (id: string) => db.books.delete(id);
 
 // ---- backup ----
