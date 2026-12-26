@@ -8,7 +8,7 @@ https://m1key9.github.io/Hephaestion/. Don't ask the owner to merge.
 ## The app
 A simple daily habit tracker, used only on the owner's iPhone from the Home Screen (PWA). Rebuilt from scratch in
 December 2026; the earlier app is in git history only.
-- Four habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, each asking just weight in lb, sets and reps, prefilled from last time; `library.ts` is the built-in list to pick from), reading (pages; books with cover, title, author, total pages and percent through), language (minutes, per language), water (ounces).
+- Four habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, logged set by set the way the Strong app does: last time shown, tick when done, warm-up/drop/failure sets, rest timer, saved workouts, history; `library.ts` is the built-in list to pick from), reading (pages; books with cover, title, author, total pages and percent through), language (minutes, per language), water (ounces).
 - Main month grid: each day's four corners are the four habits. Habit page: an X per day the goal was met, half an X if under.
 - All-time stats page: totals per habit, best streaks, times per exercise, minutes per language. Worked out from the entries, never stored.
 - Goals are stored with the date they start from, so changing one never alters past days.

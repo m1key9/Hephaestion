@@ -154,6 +154,7 @@ input::placeholder { color: #85858b; opacity: 1; }
 .choice[aria-pressed='true'] { background: var(--bone); color: var(--ground); }
 .text { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
 
+.foot-row { display: flex; justify-content: space-between; flex-wrap: wrap; margin: 0 -8px; }
 .undo { justify-self: start; margin-left: -8px; }
 
 .entries { margin-top: 18px; border-top: 2px solid var(--edge); }
@@ -168,8 +169,41 @@ input::placeholder { color: #85858b; opacity: 1; }
 .exercise-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .exercise-head .text { margin-right: -8px; }
 .last { font-size: 14px; color: var(--dim); padding-bottom: 8px; }
-.effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding-bottom: 6px; }
-.effort input { height: 60px; font-size: 26px; font-weight: 850; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
+
+/* Set, last time, one or two numbers, tick. */
+.set { display: grid; grid-template-columns: 40px minmax(0, 1fr) 72px 64px 48px; gap: 3px; margin-bottom: 3px; }
+.set[data-track='time'] { grid-template-columns: 40px minmax(0, 1fr) 96px 48px; }
+.set-head { padding: 4px 0 2px; font-size: 13px; color: var(--dim); text-align: center; }
+.set-head span:nth-child(2) { text-align: left; padding-left: 6px; }
+.set input { height: 46px; padding: 0 4px; text-align: center; font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.set input::placeholder { font-weight: 400; color: #7c7c83; }
+.badge, .tick { height: 46px; background: var(--slab); font-weight: 750; }
+.previous { align-self: center; padding-left: 6px; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+.tick svg { width: 24px; height: 24px; display: block; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.5; }
+.tick { color: var(--dim); }
+.tick:disabled { color: var(--edge); }
+.set[data-done='true'] .badge, .set[data-done='true'] .tick { background: var(--accent); color: var(--ground); }
+.set[data-done='true'] input { border-color: var(--accent); }
+.set[data-done='true'] input:focus { border-color: var(--bone); }
+.kinds { padding: 3px 0 10px; }
+.options { display: grid; gap: 10px; padding-bottom: 12px; }
+.add-sets { display: flex; gap: 3px; padding: 5px 0; }
+.add-sets .line { flex: 1; min-height: 46px; padding: 0 8px; }
+.note { padding: 6px 0; }
+.history { padding-bottom: 12px; font-size: 15px; }
+.history p { display: flex; gap: 12px; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--edge); }
+.history span { flex: none; color: var(--dim); }
+.history em { font-style: normal; text-align: right; }
+
+.rest {
+  position: fixed; z-index: 5; inset: auto 0 0 0; max-width: 440px; margin: 0 auto;
+  display: flex; align-items: center; gap: 3px;
+  padding: 8px 14px calc(env(safe-area-inset-bottom) + 8px);
+  background: var(--accent); color: var(--ground);
+}
+.rest strong { flex: 1; font-size: 44px; font-stretch: var(--condensed); font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+.rest button { min-width: 58px; min-height: 46px; padding: 0 10px; background: var(--ground); color: var(--bone); font-weight: 750; }
+.page:has(.rest) { padding-bottom: calc(env(safe-area-inset-bottom) + 100px); }
 
 .catalog h4 { padding: 16px 0 6px; font-size: 14px; font-weight: 400; color: var(--dim); }
 .catalog ul { display: grid; gap: 3px; }
@@ -179,6 +213,8 @@ input::placeholder { color: #85858b; opacity: 1; }
 .pick:active:not(:disabled) { background: var(--bone); color: var(--ground); }
 .pick:disabled { color: var(--dim); }
 .pick span { flex: none; font-size: 14px; font-weight: 400; }
+.pick.stack { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+.pick.stack span { flex: initial; color: var(--dim); }
 .delete { padding: 0 14px; background: var(--slab); color: var(--dim); font-size: 14px; }
 
 /* ---- books ---- */

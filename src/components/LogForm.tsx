@@ -9,10 +9,11 @@ interface Props {
   habit: Habit;
   log: Log;
   day: string;
+  today: string;
 }
 
 export function LogForm(props: Props) {
-  return props.habit.yesNo ? <ExerciseForm log={props.log} day={props.day} /> : <AmountForm {...props} />;
+  return props.habit.yesNo ? <ExerciseForm log={props.log} day={props.day} today={props.today} /> : <AmountForm {...props} />;
 }
 
 function AmountForm({ habit, log, day }: Props) {

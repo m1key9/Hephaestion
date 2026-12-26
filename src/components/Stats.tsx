@@ -2,7 +2,7 @@ import type { Log } from '../App';
 import { toDate } from '../lib/dates';
 import { progress } from '../lib/db';
 import { HABITS, type HabitId } from '../lib/habits';
-import { allTime, byLabel, fullDays, hoursAndMinutes, poundsLifted } from '../lib/stats';
+import { allTime, byLabel, fullDays, hoursAndMinutes, milesCovered, poundsLifted } from '../lib/stats';
 import { Arrow } from './MonthGrid';
 
 const num = (n: number) => n.toLocaleString('en-US');
@@ -24,12 +24,14 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
     switch (habit) {
       case 'exercise': {
         const pounds = poundsLifted(entries);
+        const miles = milesCovered(entries);
         return {
           big: num(days),
           unit: days === 1 ? 'day exercised' : 'days exercised',
           rows: [
             goalRows[1],
             ...(pounds > 0 ? [['Total lifted', `${num(pounds)} lb`] as [string, string]] : []),
+            ...(miles > 0 ? [['Distance', count(miles, 'mile')] as [string, string]] : []),
             ...byLabel(entries, habit).map((x): [string, string] => [x.label, count(x.total, 'time')]),
           ],
         };
