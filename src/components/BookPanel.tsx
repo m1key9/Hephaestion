@@ -1,0 +1,217 @@
+import { useRef, useState, type FormEvent } from 'react';
+import type { Log } from '../App';
+import { readCover } from '../lib/cover';
+import { pagesLogged, parseAmount, progress, removeBook, saveBook, saveSetting, type Book } from '../lib/db';
+
+/** The book being read, with ways to change it, switch to another or add one. */
+export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
+  const [view, setView] = useState<'book' | 'shelf' | 'edit' | 'new'>('book');
+  const show = () => setView('book');
+
+  if (view === 'new' || (view === 'edit' && book)) {
+    return <BookForm key={view} log={log} book={view === 'edit' ? book : undefined} close={show} />;
+  }
+
+  if (view === 'shelf') {
+    return (
+      <section className="shelf" aria-label="Your books">
+        <div className="exercise-head">
+          <h3>Your books</h3>
+          <button className="text" onClick={show}>
+            Close
+          </button>
+        </div>
+        <ul>
+          {[...log.books]
+            .sort((a, b) => b.at - a.at)
+            .map((b) => {
+              const { percent, page } = progress(b, log.entries);
+              return (
+                <li key={b.id}>
+                  <button
+                    aria-pressed={b.id === book?.id}
+                    onClick={async () => {
+                      await saveSetting('bookId', b.id);
+                      show();
+                    }}
+                  >
+                    <Cover book={b} />
+                    <span>
+                      <b>{b.title}</b>
+                      <small>{percent === null ? `Page ${page}` : percent === 100 ? 'Finished' : `${percent}%`}</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+        <button className="line wide" onClick={() => setView('new')}>
+          Add a book
+        </button>
+      </section>
+    );
+  }
+
+  if (!book) {
+    return (
+      <button className="line wide" onClick={() => setView(log.books.length ? 'shelf' : 'new')}>
+        {log.books.length ? 'Choose a book' : 'Add the book you’re reading'}
+      </button>
+    );
+  }
+
+  const { page, percent } = progress(book, log.entries);
+  return (
+    <section className="book" aria-label="Currently reading">
+      <Cover book={book} />
+      <div className="book-text">
+        <h3>{book.title}</h3>
+        {book.author && <p>{book.author}</p>}
+        {percent === null ? (
+          <p>Page {page}. Add the total pages to see how far through you are.</p>
+        ) : (
+          <>
+            <strong>{percent}%</strong>
+            <span className="track">
+              <span style={{ transform: `scaleX(${percent / 100})` }} />
+            </span>
+            <p>{percent === 100 ? `Finished, ${book.pages} pages` : `Page ${page} of ${book.pages}`}</p>
+          </>
+        )}
+        <div>
+          <button className="text" onClick={() => setView('edit')}>
+            Edit book
+          </button>
+          <button className="text" onClick={() => setView('shelf')}>
+            Change book
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Cover({ book }: { book: Pick<Book, 'title' | 'cover'> }) {
+  return book.cover ? (
+    <img className="cover" src={book.cover} alt="" />
+  ) : (
+    <span className="cover blank" aria-hidden="true">
+      {book.title}
+    </span>
+  );
+}
+
+function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => void }) {
+  const logged = book ? pagesLogged(log.entries, book.id) : 0;
+  const [title, setTitle] = useState(book?.title ?? '');
+  const [author, setAuthor] = useState(book?.author ?? '');
+  const [pages, setPages] = useState(book?.pages?.toString() ?? '');
+  const [page, setPage] = useState(book ? String(progress(book, log.entries).page) : '');
+  const [pageTouched, setPageTouched] = useState(false);
+  const [cover, setCover] = useState(book?.cover);
+  const [problem, setProblem] = useState('');
+  const [sure, setSure] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setProblem('');
+    try {
+      setCover(await readCover(file));
+    } catch {
+      setProblem('That picture couldn’t be opened. Try another one.');
+    }
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const total = parseAmount(pages);
+    const at = Number(page.trim() || 0);
+    if (!title.trim()) return setProblem('Add a title.');
+    if (pages.trim() && total === null) return setProblem('Total pages should be a number from 1 to 9999.');
+    if (pageTouched && total !== null && at > total) return setProblem(`The book has ${total} pages, so you can’t be on page ${at}.`);
+    await saveBook({
+      ...(book ? { id: book.id, at: book.at } : {}),
+      title: title.trim(),
+      author: author.trim(),
+      start: pageTouched ? at - logged : (book?.start ?? 0),
+      ...(total !== null ? { pages: total } : {}),
+      ...(cover ? { cover } : {}),
+    });
+    close();
+  };
+
+  return (
+    <form className="book-form" onSubmit={submit}>
+      <div className="exercise-head">
+        <h3>{book ? 'Edit book' : 'New book'}</h3>
+        <button type="button" className="text" onClick={close}>
+          Cancel
+        </button>
+      </div>
+      <div className="cover-row">
+        {cover && <img className="cover" src={cover} alt="Cover" />}
+        <button type="button" className="line" onClick={() => picker.current?.click()}>
+          {cover ? 'Change cover' : 'Add cover photo'}
+        </button>
+        {cover && (
+          <button type="button" className="text" onClick={() => setCover(undefined)}>
+            Remove
+          </button>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            void choose(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </div>
+      <label>
+        Title
+        <input value={title} autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label>
+        Author
+        <input value={author} autoComplete="off" onChange={(e) => setAuthor(e.target.value)} />
+      </label>
+      <div className="pair">
+        <label>
+          Total pages
+          <input inputMode="numeric" maxLength={4} value={pages} onChange={(e) => setPages(e.target.value.replace(/\D/g, ''))} />
+        </label>
+        <label>
+          Page you’re on
+          <input
+            inputMode="numeric"
+            maxLength={4}
+            value={page}
+            placeholder="0"
+            onChange={(e) => {
+              setPage(e.target.value.replace(/\D/g, ''));
+              setPageTouched(true);
+            }}
+          />
+        </label>
+      </div>
+      <p role="alert">{problem}</p>
+      <button className="solid wide">Save book</button>
+      {book && (
+        <button
+          type="button"
+          className="text undo"
+          onClick={async () => {
+            if (!sure) return setSure(true);
+            await removeBook(book.id);
+            close();
+          }}
+        >
+          {sure ? 'Tap again to delete. Your logged pages stay.' : 'Delete book'}
+        </button>
+      )}
+    </form>
+  );
+}

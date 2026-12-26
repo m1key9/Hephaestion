@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import type { Log } from '../App';
-import { addEntry, clearExercise, parseAmount, saveSetting } from '../lib/db';
+import { addEntry, parseAmount, saveSetting } from '../lib/db';
 import type { Habit } from '../lib/habits';
+import { BookPanel } from './BookPanel';
+import { ExerciseForm } from './ExerciseForm';
 
 interface Props {
   habit: Habit;
@@ -10,19 +12,20 @@ interface Props {
 }
 
 export function LogForm(props: Props) {
-  return props.habit.yesNo ? <ExerciseForm {...props} /> : <AmountForm {...props} />;
+  return props.habit.yesNo ? <ExerciseForm log={props.log} day={props.day} /> : <AmountForm {...props} />;
 }
 
 function AmountForm({ habit, log, day }: Props) {
   const { settings } = log;
   const [custom, setCustom] = useState('');
-  const [book, setBook] = useState(settings.book);
+  const book = log.books.find((b) => b.id === settings.bookId);
   const language = settings.languages.includes(settings.language) ? settings.language : settings.languages[0];
   const value = parseAmount(custom);
 
   const add = (amount: number) => {
-    const label = habit.id === 'reading' ? book.trim() : habit.id === 'language' ? language : '';
-    return addEntry({ date: day, habit: habit.id, amount, ...(label ? { label } : {}) });
+    const about =
+      habit.id === 'reading' && book ? { label: book.title, bookId: book.id } : habit.id === 'language' ? { label: language } : {};
+    return addEntry({ date: day, habit: habit.id, amount, ...about });
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -30,32 +33,9 @@ function AmountForm({ habit, log, day }: Props) {
     await add(value);
     setCustom('');
   };
-  const saved = settings.book;
-  const pagesInBook = log.entries.reduce((n, e) => (e.habit === 'reading' && saved && e.label === saved ? n + e.amount : n), 0);
-
   return (
     <div className="log">
-      {habit.id === 'reading' && (
-        <div className="field">
-          <label htmlFor="book">Currently reading</label>
-          <input
-            id="book"
-            className="book"
-            value={book}
-            placeholder="Book title"
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(e) => setBook(e.target.value)}
-            onBlur={() => saveSetting('book', book.trim())}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          />
-          {pagesInBook > 0 && (
-            <small>
-              {pagesInBook} {pagesInBook === 1 ? 'page' : 'pages'} logged in this book
-            </small>
-          )}
-        </div>
-      )}
+      {habit.id === 'reading' && <BookPanel log={log} book={book} />}
       {habit.id === 'language' && <LanguagePicker languages={settings.languages} current={language} />}
       <div className="quick">
         {habit.quick.map((n) => (
@@ -127,80 +107,6 @@ function LanguagePicker({ languages, current }: { languages: string[]; current: 
           </button>
         </form>
       )}
-    </div>
-  );
-}
-
-function ExerciseForm({ log, day }: Props) {
-  const [name, setName] = useState('');
-  const [detail, setDetail] = useState('');
-  const [sure, setSure] = useState(false);
-  const label = name.trim();
-  const logged = log.entries.filter((e) => e.habit === 'exercise' && e.date === day);
-  const listed = logged.filter((e) => e.label).length;
-
-  if (logged.length === 0) {
-    return (
-      <button className="solid wide" onClick={() => addEntry({ date: day, habit: 'exercise', amount: 1 })}>
-        Yes, I exercised
-      </button>
-    );
-  }
-
-  const undo = async () => {
-    if (listed > 0 && !sure) return setSure(true);
-    setSure(false);
-    await clearExercise(day);
-  };
-
-  // The last few different exercises, newest first, to log again with one tap.
-  const recent = [
-    ...new Set(
-      log.entries
-        .filter((e) => e.habit === 'exercise' && e.label)
-        .sort((a, b) => b.at - a.at)
-        .map((e) => e.label!),
-    ),
-  ].slice(0, 6);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!label) return;
-    await addEntry({ date: day, habit: 'exercise', amount: 1, label, ...(detail.trim() ? { detail: detail.trim() } : {}) });
-    setName('');
-    setDetail('');
-  };
-
-  return (
-    <div className="log">
-      <form className="field" onSubmit={submit}>
-        <label htmlFor="exercise">What did you do? (optional)</label>
-        <input id="exercise" placeholder="Push-ups" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-        {recent.length > 0 && (
-          <div className="choices" role="group" aria-label="Recent exercises">
-            {recent.map((r) => (
-              <button type="button" key={r} className="choice" aria-pressed={r === label} onClick={() => setName(r)}>
-                {r}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="row">
-          <input
-            aria-label="Sets, distance or time (optional)"
-            placeholder="3 × 12, 2 miles, 20 min"
-            autoComplete="off"
-            value={detail}
-            onChange={(e) => setDetail(e.target.value)}
-          />
-          <button className="solid" disabled={!label}>
-            Add
-          </button>
-        </div>
-      </form>
-      <button className="text undo" onClick={undo}>
-        {sure ? `Tap again to remove ${listed === 1 ? 'the exercise' : `all ${listed} exercises`} too` : 'Change to no'}
-      </button>
     </div>
   );
 }

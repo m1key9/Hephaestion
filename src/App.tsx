@@ -4,7 +4,7 @@ import { Data } from './components/Data';
 import { HabitPage } from './components/HabitPage';
 import { Home } from './components/Home';
 import { dayKey, monthOf } from './lib/dates';
-import { db, type Entry, type Goal, type Settings } from './lib/db';
+import { db, type Book, type Entry, type Exercise, type Goal, type Settings } from './lib/db';
 import { DEFAULT_LANGUAGES, habitById } from './lib/habits';
 import { totalsOf, type Totals } from './lib/stats';
 
@@ -12,6 +12,8 @@ export interface Log {
   entries: Entry[];
   goals: Goal[];
   totals: Totals;
+  books: Book[];
+  exercises: Exercise[];
   settings: Settings;
 }
 
@@ -23,7 +25,7 @@ export interface Calendar {
   setMonth: (month: string) => void;
 }
 
-const DEFAULTS: Settings = { book: '', languages: DEFAULT_LANGUAGES, language: '', installHintClosed: false };
+const DEFAULTS: Settings = { bookId: '', languages: DEFAULT_LANGUAGES, language: '', installHintClosed: false };
 
 /** Today's date, kept right when the app is left open past midnight or reopened the next day. */
 function useToday(): string {
@@ -78,16 +80,18 @@ export default function App() {
   const entries = useLiveQuery(() => db.entries.toArray(), []);
   const goals = useLiveQuery(() => db.goals.toArray(), []);
   const rows = useLiveQuery(() => db.settings.toArray(), []);
+  const books = useLiveQuery(() => db.books.toArray(), []);
+  const exercises = useLiveQuery(() => db.exercises.toArray(), []);
   const totals = useMemo(() => totalsOf(entries ?? []), [entries]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route]);
 
-  if (!entries || !goals || !rows) return null;
+  if (!entries || !goals || !rows || !books || !exercises) return null;
 
   const settings: Settings = { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-  const log: Log = { entries, goals, totals, settings };
+  const log: Log = { entries, goals, totals, books, exercises, settings };
   const calendar: Calendar = {
     today,
     day,
