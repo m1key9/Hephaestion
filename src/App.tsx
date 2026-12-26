@@ -7,12 +7,14 @@ import { Stats } from './components/Stats';
 import { dayKey, monthOf } from './lib/dates';
 import { db, type Book, type Entry, type Exercise, type Goal, type Settings, type Workout } from './lib/db';
 import { habitById } from './lib/habits';
-import { totalsOf, type Totals } from './lib/stats';
+import { appOnlyDays, totalsOf, type Totals } from './lib/stats';
 
 export interface Log {
   entries: Entry[];
   goals: Goal[];
   totals: Totals;
+  /** Language days that were only an app. */
+  appOnly: Set<string>;
   books: Book[];
   exercises: Exercise[];
   workouts: Workout[];
@@ -86,6 +88,7 @@ export default function App() {
   const exercises = useLiveQuery(() => db.exercises.toArray(), []);
   const workouts = useLiveQuery(() => db.workouts.toArray(), []);
   const totals = useMemo(() => totalsOf(entries ?? []), [entries]);
+  const appOnly = useMemo(() => appOnlyDays(entries ?? []), [entries]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -94,7 +97,7 @@ export default function App() {
   if (!entries || !goals || !rows || !books || !exercises || !workouts) return null;
 
   const settings: Settings = { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-  const log: Log = { entries, goals, totals, books, exercises, workouts, settings };
+  const log: Log = { entries, goals, totals, appOnly, books, exercises, workouts, settings };
   const calendar: Calendar = {
     today,
     day,

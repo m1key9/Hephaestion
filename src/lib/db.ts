@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
 import { dayKey, isDay } from './dates';
-import { habitById, type HabitId, type Measure } from './habits';
+import { habitById, STUDIES, type HabitId, type Measure, type Study } from './habits';
 import { trackFor } from './library';
 import { ALL_FIELDS, blankSets, hasNumbers, kindsOf, type ExerciseSet, type SetKind, type Track } from './sets';
 
@@ -26,6 +26,8 @@ export interface Entry {
   minutes?: number;
   /** Walking only. */
   miles?: number;
+  /** Language only: how it was studied, when that was said. */
+  study?: Study[];
   /** Exercise: a free note. Language: which languages were studied, for days logged before they were dropped. */
   detail?: string;
   at: number;
@@ -236,8 +238,18 @@ const changeDay = (habit: HabitId, date: string, change: (e: Entry) => Entry) =>
 /** Taking a yes back also clears its details, unless those stand on their own. */
 export const setYes = (habit: HabitId, date: string, yes: boolean) =>
   changeDay(habit, date, (e) => {
-    const { minutes: _, miles: __, ...bare } = e;
-    return yes ? { ...e, amount: 1 } : { ...(habitById(habit)!.yesNo?.always ? e : bare), amount: 0 };
+    if (yes) return { ...e, amount: 1 };
+    const { study: _, ...rest } = e;
+    if (habitById(habit)!.yesNo?.always) return { ...rest, amount: 0 };
+    const { minutes: __, miles: ___, ...bare } = rest;
+    return { ...bare, amount: 0 };
+  });
+
+/** Adds or takes away one way of studying. A day can have both. */
+export const toggleStudy = (date: string, study: Study) =>
+  changeDay('language', date, (e) => {
+    const now = e.study ?? [];
+    return { ...e, study: now.includes(study) ? now.filter((s) => s !== study) : [...now, study] };
   });
 
 export const setMeasure = (habit: HabitId, date: string, key: Measure, value: number | undefined) =>
@@ -411,6 +423,7 @@ const validEntry = (e: Entry) =>
   !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && (isAmount(e.amount) || (e.amount === 0 && isAmount(e.minutes ?? e.miles))) &&
   (e.minutes === undefined || isAmount(e.minutes)) && (e.miles === undefined || isAmount(e.miles)) &&
   typeof e.at === 'number' && isText(e.label) && isText(e.detail) && isText(e.bookId) &&
+  (e.study === undefined || all(e.study, (x: Study) => STUDIES.some((s) => s.id === x))) &&
   isTrack(e.track) && (e.sets === undefined || all(e.sets, validSet));
 const validGoal = (g: Goal) => !!g && !!habitById(g.habit) && isDay(g.from) && isAmount(g.value);
 const validBook = (b: Book) =>

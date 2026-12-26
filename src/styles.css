@@ -98,6 +98,10 @@ h3 { font-size: 21px; font-weight: 400; overflow-wrap: anywhere; }
 .quads i[data-mark='part'] { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .cell:not(.today):has(.quads [data-habit='exercise'][data-mark='done']) .num { color: var(--ground); }
 
+/* An app-only language day counts in full, drawn lighter. */
+[data-light='true'] { --accent: #5b5872; }
+.dot[data-light='true'][data-mark='done'] { color: var(--bone); }
+
 /* Optional habits only ever add something: a strip along the bottom on the days they were done. */
 .extras { position: absolute; inset: auto 0 0 0; display: flex; gap: 2px; background: var(--ground); }
 .extras i { flex: 1; height: 7px; margin-top: 2px; background: var(--accent); }
@@ -163,6 +167,12 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .choice { min-height: 44px; padding: 0 14px; background: var(--slab); font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
 .choice[aria-pressed='true'] { background: var(--bone); color: var(--ground); }
 .text { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+
+.studies { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.studies button { min-height: 62px; padding: 8px 12px; background: var(--slab); text-align: left; font-weight: 500; }
+.studies small { display: block; font-weight: 400; }
+.studies [aria-pressed='true'] { background: var(--accent); color: var(--ground); }
+.studies [aria-pressed='true'] small { color: inherit; }
 
 .foot-row { display: flex; justify-content: space-between; flex-wrap: wrap; margin: 0 -8px; }
 .undo { justify-self: start; margin-left: -8px; }
@@ -246,6 +256,9 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .shelf .cover.blank { font-size: 9px; padding: 3px; }
 .shelf small { display: block; }
 .book-form { display: grid; gap: 10px; }
+.cover-row > div { flex: 1; display: grid; gap: 6px; justify-items: stretch; }
+.found-note { padding: 8px 0; min-height: 36px; }
+.shelf a { color: inherit; }
 .cover-row { display: flex; align-items: center; gap: 12px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 label input { margin-top: 4px; font-size: 16px; color: var(--bone); }

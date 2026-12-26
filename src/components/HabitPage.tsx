@@ -19,6 +19,7 @@ const MARK_WORDS = { none: 'nothing logged', part: 'logged, goal not met', done:
 export function HabitPage({ habit, log, calendar, back }: Props) {
   const { totals, goals } = log;
   const { month, day, today } = calendar;
+  const light = (d: string) => habit.id === 'language' && log.appOnly.has(d);
   const total = totalFor(totals, day, habit.id);
   const goal = goalOn(goals, habit.id, day);
   const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id).sort((a, b) => a.at - b.at);
@@ -46,8 +47,8 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
       </div>
       <MonthGrid
         calendar={calendar}
-        describe={(d) => MARK_WORDS[markFor(totals, goals, d, habit.id)]}
-        render={(d) => <Cross mark={markFor(totals, goals, d, habit.id)} />}
+        describe={(d) => MARK_WORDS[markFor(totals, goals, d, habit.id)] + (light(d) ? ', app only' : '')}
+        render={(d) => <Cross mark={markFor(totals, goals, d, habit.id)} light={light(d)} />}
       />
       <p className="stats">
         {doneDays} {doneDays === 1 ? 'day' : 'days'} this month.
@@ -87,10 +88,10 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
 }
 
 /** An X when the goal was met, half of one when something was logged but fell short. */
-function Cross({ mark }: { mark: 'none' | 'part' | 'done' }) {
+function Cross({ mark, light }: { mark: 'none' | 'part' | 'done'; light: boolean }) {
   if (mark === 'none') return null;
   return (
-    <svg className="cross" viewBox="0 0 40 40" aria-hidden="true">
+    <svg className="cross" data-light={light} viewBox="0 0 40 40" aria-hidden="true">
       <path d={mark === 'done' ? 'M6 34L34 6M6 6l28 28' : 'M6 34L34 6'} />
     </svg>
   );

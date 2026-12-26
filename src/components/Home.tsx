@@ -51,7 +51,7 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
           <>
             <span className="quads">
               {DAILY.map((h) => (
-                <i key={h.id} data-habit={h.id} data-mark={markFor(totals, goals, d, h.id)} />
+                <i key={h.id} data-habit={h.id} data-mark={markFor(totals, goals, d, h.id)} data-light={h.id === 'language' && log.appOnly.has(d)} />
               ))}
             </span>
             <span className="extras">

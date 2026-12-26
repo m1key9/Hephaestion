@@ -9,6 +9,7 @@ export function YearGrid({ log, first, today }: { log: Log; first: string; today
   const [which, setWhich] = useState<HabitId | 'all'>('all');
   const { totals, goals } = log;
   const mark = (day: string, habit: HabitId) => markFor(totals, goals, day, habit);
+  const light = (day: string, habit: HabitId) => habit === 'language' && log.appOnly.has(day);
   const doneOn = (day: string) => HABITS.filter((h) => mark(day, h.id) === 'done');
 
   return (
@@ -40,7 +41,7 @@ export function YearGrid({ log, first, today }: { log: Log; first: string; today
                   const later = day > today ? ' later' : '';
                   if (which !== 'all') {
                     return (
-                      <span key={day} className={`dot${later}`} data-mark={mark(day, which)}>
+                      <span key={day} className={`dot${later}`} data-mark={mark(day, which)} data-light={light(day, which)}>
                         {Number(day.slice(8))}
                       </span>
                     );
@@ -50,7 +51,7 @@ export function YearGrid({ log, first, today }: { log: Log; first: string; today
                       {Number(day.slice(8))}
                       <span>
                         {doneOn(day).map((h) => (
-                          <i key={h.id} data-habit={h.id} />
+                          <i key={h.id} data-habit={h.id} data-light={light(day, h.id)} />
                         ))}
                       </span>
                     </span>

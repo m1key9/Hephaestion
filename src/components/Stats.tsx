@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Log } from '../App';
 import { dayKey, shiftDay, toDate } from '../lib/dates';
 import { progress } from '../lib/db';
-import { HABITS, type HabitId } from '../lib/habits';
+import { HABITS, STUDIES, type HabitId } from '../lib/habits';
 import { allTime, byLabel, daysBetween, fullDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
 import { Arrow } from './MonthGrid';
 import { YearGrid } from './YearGrid';
@@ -63,7 +63,14 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
         return {
           big: num(days),
           unit: days === 1 ? 'day of language' : 'days of language',
-          rows: [goalRows[1], ...(minutes > 0 ? [['Time studied', hoursAndMinutes(minutes)] as [string, string]] : [])],
+          rows: [
+            goalRows[1],
+            ...STUDIES.map((s): [string, string] => [
+              s.id === 'app' ? 'Days with an app' : 'Days with textbook work',
+              num(entries.filter((e) => e.habit === habit && e.amount > 0 && e.study?.includes(s.id)).length),
+            ]),
+            ...(minutes > 0 ? [['Time studied', hoursAndMinutes(minutes)] as [string, string]] : []),
+          ],
         };
       }
       case 'water':
