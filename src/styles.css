@@ -202,6 +202,19 @@ label input { margin-top: 4px; font-size: 16px; color: var(--bone); }
 .hint { border: 2px solid var(--bone); padding: 12px 12px 0; margin-bottom: 14px; font-size: 15px; }
 .hint .text { margin-left: -8px; }
 footer { padding-top: 14px; }
+
+/* ---- all time ---- */
+
+.since { padding-top: 14px; color: var(--dim); }
+.stat { margin-top: 22px; border-top: 6px solid var(--accent); padding-top: 10px; }
+.stat h2 { color: var(--accent); }
+.big { display: flex; align-items: flex-end; gap: 10px; padding: 12px 0 22px; font-weight: 650; line-height: 1.1; }
+.big strong { font-size: 92px; font-stretch: var(--condensed); font-weight: 850; line-height: 0.76; font-variant-numeric: tabular-nums; }
+.big.long strong { font-size: 64px; }
+.stat dl div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--edge); }
+.stat dt { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
+.stat dd { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
+
 footer .text { margin-left: -8px; }
 .prose { display: grid; gap: 12px; padding-top: 24px; }
 .prose + .prose { margin-top: 12px; border-top: 2px solid var(--edge); }

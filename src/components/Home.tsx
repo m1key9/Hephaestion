@@ -65,6 +65,9 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
       </section>
 
       <footer>
+        <button className="line wide" onClick={() => open('stats')}>
+          All-time stats
+        </button>
         <button className="text" onClick={() => open('data')}>
           Backup and data
         </button>

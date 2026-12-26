@@ -3,7 +3,7 @@ import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
 import { addEntry, clearExercise, db, describeEffort, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseEffort, progress, removeExercise, saveBook, setGoal, type Book, type Entry, type Goal } from './db';
-import { doneCount, goalOn, markFor, streak, totalFor, totalsOf } from './stats';
+import { allTime, byLabel, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
@@ -48,6 +48,28 @@ describe('marks', () => {
     const t = totalsOf([e('2026-12-01', 'reading', 20), e('2026-12-02', 'reading', 25), e('2026-12-03', 'reading', 5)]);
     expect(streak(t, [], 'reading', '2026-12-03')).toBe(2);
     expect(streak(t, [], 'reading', '2026-12-04')).toBe(0);
+  });
+});
+
+describe('all time', () => {
+  const log: Entry[] = [
+    e('2026-11-29', 'water', 64), e('2026-11-30', 'water', 70), e('2026-12-01', 'water', 64), e('2026-12-02', 'water', 10), e('2026-12-03', 'water', 64),
+    { ...e('2026-12-01', 'exercise', 1), label: 'Squats', weight: 100, sets: 3, reps: 5 },
+    { ...e('2026-12-02', 'exercise', 1), label: 'squats', weight: 100, sets: 3 },
+    { ...e('2026-12-02', 'exercise', 1), label: 'Push-ups', sets: 3, reps: 12 },
+    e('2026-12-01', 'reading', 20), e('2026-12-01', 'language', 30),
+  ];
+  const t = totalsOf(log);
+  it('totals a habit and finds its longest streak across a month end', () => {
+    expect(allTime(t, [], log, 'water')).toEqual({ total: 272, days: 4, bestStreak: 3 });
+    expect(allTime(t, [], log, 'exercise').days).toBe(2);
+    expect(allTime(t, [], [], 'reading')).toEqual({ total: 0, days: 0, bestStreak: 0 });
+    expect(fullDays(t, [], log)).toBe(1);
+  });
+  it('groups exercises and adds up only complete lifts', () => {
+    expect(byLabel(log, 'exercise')).toEqual([{ label: 'Squats', total: 2 }, { label: 'Push-ups', total: 1 }]);
+    expect(poundsLifted(log)).toBe(1500);
+    expect([45, 60, 95].map(hoursAndMinutes)).toEqual(['45 min', '1 hr', '1 hr 35 min']);
   });
 });
 

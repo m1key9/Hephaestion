@@ -43,3 +43,49 @@ export function streak(t: Totals, goals: Goal[], habit: HabitId, today: string):
   for (; done(day); day = shiftDay(day, -1)) n++;
   return n;
 }
+
+export interface HabitStats {
+  total: number;
+  /** Days with the goal met. */
+  days: number;
+  bestStreak: number;
+}
+
+export function allTime(t: Totals, goals: Goal[], entries: Entry[], habit: HabitId): HabitStats {
+  const mine = entries.filter((e) => e.habit === habit);
+  const done = [...new Set(mine.map((e) => e.date))].filter((d) => markFor(t, goals, d, habit) === 'done').sort();
+  let best = 0;
+  let run = 0;
+  done.forEach((d, i) => {
+    run = i > 0 && shiftDay(done[i - 1], 1) === d ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return { total: mine.reduce((n, e) => n + e.amount, 0), days: done.length, bestStreak: best };
+}
+
+/** Totals per exercise or per language, largest first. Spelling differences in case count as one. */
+export function byLabel(entries: Entry[], habit: HabitId): { label: string; total: number }[] {
+  const groups = new Map<string, { label: string; total: number }>();
+  for (const e of entries) {
+    if (e.habit !== habit || !e.label) continue;
+    const k = e.label.trim().toLowerCase();
+    const g = groups.get(k) ?? { label: e.label, total: 0 };
+    g.total += e.amount;
+    groups.set(k, g);
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+}
+
+/** Weight times sets times reps. An exercise with no weight, or missing a count, adds nothing. */
+export const poundsLifted = (entries: Entry[]) =>
+  Math.round(entries.reduce((n, e) => n + (e.habit === 'exercise' ? (e.weight ?? 0) * (e.sets ?? 0) * (e.reps ?? 0) : 0), 0));
+
+export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
+  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === HABITS.length).length;
+
+export function hoursAndMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h.toLocaleString('en-US')} hr` : `${h.toLocaleString('en-US')} hr ${m} min`;
+}

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Data } from './components/Data';
 import { HabitPage } from './components/HabitPage';
 import { Home } from './components/Home';
+import { Stats } from './components/Stats';
 import { dayKey, monthOf } from './lib/dates';
 import { db, type Book, type Entry, type Exercise, type Goal, type Settings } from './lib/db';
 import { DEFAULT_LANGUAGES, habitById } from './lib/habits';
@@ -106,5 +107,6 @@ export default function App() {
   const habit = habitById(route);
   if (habit) return <HabitPage key={habit.id} habit={habit} log={log} calendar={calendar} back={back} />;
   if (route === 'data') return <Data log={log} back={back} />;
+  if (route === 'stats') return <Stats log={log} back={back} />;
   return <Home log={log} calendar={calendar} open={open} />;
 }
