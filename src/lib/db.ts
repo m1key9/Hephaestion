@@ -50,6 +50,9 @@ export interface Book {
   start: number;
   /** A small JPEG as a data URL, so that it travels in the backup file. Rarely, an Open Library address instead. */
   cover?: string;
+  /** Days, when known. A finish date makes the book finished, whatever the pages say. */
+  started?: string;
+  finished?: string;
   at: number;
 }
 
@@ -374,6 +377,7 @@ export const pagesLogged = (entries: Entry[], bookId: string) =>
 
 /** The page reached, never past the end, and the percent through once the length is known. */
 export function progress(book: Book, entries: Entry[]): { page: number; percent: number | null } {
+  if (book.finished) return { page: book.pages ?? 0, percent: 100 };
   const reached = Math.max(0, book.start + pagesLogged(entries, book.id));
   if (!book.pages) return { page: reached, percent: null };
   const page = Math.min(book.pages, reached);
@@ -385,8 +389,17 @@ export const saveBook = (book: Omit<Book, 'id' | 'at'> & { id?: string; at?: num
   db.transaction('rw', db.books, db.settings, async () => {
     const id = book.id ?? uid();
     await db.books.put({ ...book, id, at: book.at ?? Date.now() });
-    if (!book.id) await saveSetting('bookId', id);
+    // A new book becomes the current one, unless it is being added as already read.
+    if (!book.id && !book.finished) await saveSetting('bookId', id);
   });
+
+export const finishBook = (id: string, day: string) => db.books.update(id, { finished: day });
+
+/** The order on the shelf: unfinished books, newest first, then finished ones by finish date. */
+export const shelfOrder = (books: Book[]) =>
+  [...books].sort((a, b) =>
+    !a.finished || !b.finished ? Number(!!a.finished) - Number(!!b.finished) || b.at - a.at : b.finished.localeCompare(a.finished) || b.at - a.at,
+  );
 
 export const removeBook = (id: string) => db.books.delete(id);
 
@@ -434,9 +447,10 @@ const validEntry = (e: Entry) =>
   (e.study === undefined || all(e.study, (x: Study) => STUDIES.some((s) => s.id === x))) &&
   isTrack(e.track) && (e.sets === undefined || all(e.sets, validSet));
 const validGoal = (g: Goal) => !!g && !!habitById(g.habit) && isDay(g.from) && isAmount(g.value);
+const isDayOrNone = (d: unknown) => d === undefined || isDay(d);
 const validBook = (b: Book) =>
   !!b && typeof b.id === 'string' && typeof b.title === 'string' && typeof b.author === 'string' && isNumber(b.start) &&
-  isNumber(b.at) && (b.pages === undefined || isAmount(b.pages)) &&
+  isNumber(b.at) && isDayOrNone(b.started) && isDayOrNone(b.finished) && (b.pages === undefined || isAmount(b.pages)) &&
   (b.cover === undefined || (typeof b.cover === 'string' && (b.cover.startsWith('data:image/') || b.cover.startsWith('https://covers.openlibrary.org/'))));
 const validExercise = (x: Exercise) => !!x && typeof x.name === 'string' && x.name !== '' && isTrack(x.track);
 const validWorkout = (w: Workout) =>
@@ -473,6 +487,96 @@ export async function importBackup(data: unknown): Promise<number> {
   });
   return entries.length;
 }
+
+// ---- adding past records ----
+
+/** Records from before the app, written by hand or by Claude, to paste in on the phone. */
+export interface Records {
+  app: 'hephaestion-add';
+  /** `also` lists other spellings the book may already be saved under. */
+  books?: { title: string; author?: string; started?: string; finished?: string; also?: string[] }[];
+  /** The title of the book being read. Used only if no other book is. */
+  current?: string;
+  /** Days with a yes, for habits that are only a yes or no. */
+  days?: Partial<Record<HabitId, string[]>>;
+}
+
+export interface Added {
+  books: number;
+  days: number;
+  /** Set when the book being read was left alone because another one already was. */
+  keptCurrent?: string;
+}
+
+const validRecord = (b: NonNullable<Records['books']>[number]) =>
+  !!b && typeof b.title === 'string' && b.title.trim() !== '' && isText(b.author) && isDayOrNone(b.started) && isDayOrNone(b.finished) &&
+  (b.also === undefined || all(b.also, (t: string) => typeof t === 'string'));
+const plainYes = (id: string) => !!habitById(id)?.yesNo && id !== 'exercise';
+
+/** Reads pasted text, forgiving what a phone keyboard or a copied message adds around it. */
+export function readRecords(text: string): Records {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  let r: Records | undefined;
+  try {
+    r = JSON.parse(text.slice(start, end + 1).replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ')) as Records;
+  } catch {
+    // Reported below, the same as any other text that isn't records.
+  }
+  if (
+    !r || r.app !== 'hephaestion-add' || !all(r.books ?? [], validRecord) || !isText(r.current) ||
+    !Object.entries(r.days ?? {}).every(([id, days]) => plainYes(id) && all(days, isDay))
+  ) {
+    throw new Error('That text couldn\u2019t be read. Copy all of it and try again. Nothing was changed.');
+  }
+  return r;
+}
+
+/** Adds what is missing and leaves everything already logged as it is, so doing it twice changes nothing. */
+export const addRecords = (r: Records) =>
+  db.transaction('rw', db.entries, db.books, db.settings, async (): Promise<Added> => {
+    const added: Added = { books: 0, days: 0 };
+    const shelf = await db.books.toArray();
+    const find = (title: string) => shelf.find((b) => same(b.title, title));
+
+    for (const { title, author, started, finished, also = [] } of r.books ?? []) {
+      const old = [title, ...also].map(find).find(Boolean);
+      if (old) {
+        if (!old.author && author) old.author = author;
+        if (!old.started && started) old.started = started;
+        if (!old.finished && finished) old.finished = finished;
+        await db.books.put(old);
+        continue;
+      }
+      const book: Book = {
+        id: uid(), title: title.trim(), author: author ?? '', start: 0, at: Date.now(),
+        ...(started ? { started } : {}), ...(finished ? { finished } : {}),
+      };
+      shelf.push(book);
+      await db.books.add(book);
+      added.books++;
+    }
+
+    const record = r.books?.find((b) => same(b.title, r.current ?? ''));
+    const wanted = r.current ? [r.current, ...(record?.also ?? [])].map(find).find(Boolean) : undefined;
+    if (wanted) {
+      const id = (await db.settings.get('bookId'))?.value;
+      const now = shelf.find((b) => b.id === id);
+      if (!now || now.finished) await saveSetting('bookId', wanted.id);
+      else if (now.id !== wanted.id) added.keptCurrent = now.title;
+    }
+
+    for (const [habit, days] of Object.entries(r.days ?? {}) as [HabitId, string[]][]) {
+      for (const date of days) {
+        const id = dayEntryId(habit, date);
+        const old = await db.entries.get(id);
+        if (old && old.amount > 0) continue;
+        await db.entries.put({ at: Date.now(), ...old, id, date, habit, amount: 1 });
+        added.days++;
+      }
+    }
+    return added;
+  });
 
 // ---- the app that lived at this address before ----
 

@@ -152,6 +152,11 @@ small { font-size: 14px; color: var(--dim); }
 .row { display: flex; gap: 3px; }
 .row input { flex: 1; }
 input { width: 100%; min-width: 0; height: 50px; padding: 0 12px; border: 1px solid var(--edge); background: var(--ground); appearance: none; }
+textarea { width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; color: var(--bone); background: var(--ground); border: 1px solid var(--edge); border-radius: 0; resize: vertical; }
+input[type='date'] { min-width: 0; text-align: left; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; }
+textarea:focus { outline: 0; border-color: var(--bone); }
+.pair > * { min-width: 0; }
 input:focus { outline: 0; border-color: var(--bone); }
 input::placeholder { color: var(--dim); opacity: 1; }
 

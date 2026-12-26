@@ -45,3 +45,16 @@ export function monthsBack(first: string, today: string): string[] {
   for (let m = monthOf(today); m >= start; m = shiftMonth(m, -1)) months.push(m);
   return months;
 }
+
+const shortDay = (day: string, year: boolean) =>
+  toDate(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+
+/** When something was started and finished, in words. Empty when neither is known. */
+export function spanLabel(started?: string, finished?: string): string {
+  if (started && finished) {
+    if (started === finished) return shortDay(finished, true);
+    return `${shortDay(started, started.slice(0, 4) !== finished.slice(0, 4))} to ${shortDay(finished, true)}`;
+  }
+  if (started) return `Started ${shortDay(started, true)}`;
+  return finished ? `Finished ${shortDay(finished, true)}` : '';
+}
