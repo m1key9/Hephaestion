@@ -10,6 +10,8 @@ import { YearGrid } from './YearGrid';
 const num = (n: number) => n.toLocaleString('en-US');
 const count = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
+const longDate = (day: string) => toDate(day).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
 /** Everything logged so far: one line per habit that opens for the details, then every day as dots. */
 export function Stats({ log, back }: { log: Log; back: () => void }) {
   const [open, setOpen] = useState<HabitId | null>(null);
@@ -73,6 +75,16 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
           ],
         };
       }
+      case 'prayer':
+        return { big: num(days), unit: days === 1 ? 'day prayed' : 'days prayed', rows: [goalRows[1]] };
+      case 'confession': {
+        const latest = entries.reduce((a, e) => (e.habit === habit && e.date > a ? e.date : a), '');
+        return {
+          big: num(days),
+          unit: days === 1 ? 'confession' : 'confessions',
+          rows: [['Last time', latest ? longDate(latest) : 'None yet']],
+        };
+      }
       case 'water':
         return {
           big: num(total),
@@ -86,13 +98,13 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
     <main className="page">
       <header className="habit-head plain">
         <button className="back" onClick={back}>
-          <Arrow left /> All habits
+          <Arrow left /> Back
         </button>
         <h1>All time</h1>
       </header>
       <p className="since">
         {first
-          ? `Since ${toDate(first).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. ${count(complete, 'day')} with all four daily habits done.`
+          ? `Since ${longDate(first)}. ${count(complete, 'day')} with every daily habit done.`
           : 'Nothing logged yet. Your totals will build up here.'}
       </p>
       <div className="totals">

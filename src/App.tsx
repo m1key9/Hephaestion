@@ -59,17 +59,24 @@ function useRoute() {
     history.pushState({ inApp: true }, '', `#${to}`);
     setRoute(to);
   }, []);
-  const back = useCallback(() => {
-    if (history.state?.inApp) return history.back();
-    history.replaceState(null, '', location.pathname);
-    setRoute('');
+  /** Switches tabs in place, so that going back never steps through them. */
+  const swap = useCallback((to: string) => {
+    history.replaceState(history.state, '', to ? `#${to}` : location.pathname);
+    setRoute(to);
   }, []);
-  return { route, open, back };
+  const back = useCallback(
+    (fallback = '') => {
+      if (history.state?.inApp) history.back();
+      else swap(fallback);
+    },
+    [swap],
+  );
+  return { route, open, swap, back };
 }
 
 export default function App() {
   const today = useToday();
-  const { route, open, back } = useRoute();
+  const { route, open, swap, back } = useRoute();
   const [day, setDayState] = useState(today);
   const [month, setMonth] = useState(monthOf(today));
   const [lastToday, setLastToday] = useState(today);
@@ -110,8 +117,8 @@ export default function App() {
   };
 
   const habit = habitById(route);
-  if (habit) return <HabitPage key={habit.id} habit={habit} log={log} calendar={calendar} back={back} />;
-  if (route === 'data') return <Data log={log} back={back} />;
-  if (route === 'stats') return <Stats log={log} back={back} />;
-  return <Home log={log} calendar={calendar} open={open} />;
+  if (habit) return <HabitPage key={habit.id} habit={habit} log={log} calendar={calendar} back={() => back(habit.tracking ? 'tracking' : '')} />;
+  if (route === 'data') return <Data log={log} back={() => back()} />;
+  if (route === 'stats') return <Stats log={log} back={() => back()} />;
+  return <Home tab={route === 'tracking' ? 'tracking' : 'daily'} log={log} calendar={calendar} open={open} swap={swap} />;
 }
