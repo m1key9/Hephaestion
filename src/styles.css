@@ -171,10 +171,15 @@ input::placeholder { color: #85858b; opacity: 1; }
 .effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding-bottom: 6px; }
 .effort input { height: 60px; font-size: 26px; font-weight: 850; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
 
-.catalog ul { max-height: 340px; overflow-y: auto; margin-top: 3px; }
-.catalog li button { width: 100%; min-height: 50px; padding: 0 12px; margin-bottom: 3px; background: var(--slab); text-align: left; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
-.catalog li button:disabled { background: none; color: var(--dim); }
-.catalog li span { font-size: 14px; font-weight: 400; color: var(--dim); flex: none; }
+.catalog h4 { padding: 16px 0 6px; font-size: 14px; font-weight: 400; color: var(--dim); }
+.catalog ul { display: grid; gap: 3px; }
+.catalog .choices + ul { margin-top: 10px; }
+.catalog li { display: flex; gap: 3px; }
+.pick { flex: 1; min-width: 0; min-height: 50px; padding: 6px 12px; background: var(--slab); text-align: left; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.pick:active:not(:disabled) { background: var(--bone); color: var(--ground); }
+.pick:disabled { color: var(--dim); }
+.pick span { flex: none; font-size: 14px; font-weight: 400; }
+.delete { padding: 0 14px; background: var(--slab); color: var(--dim); font-size: 14px; }
 
 /* ---- books ---- */
 
