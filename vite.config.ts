@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'Hephaestion',
         short_name: 'Hephaestion',
         description: 'Exercise, walking, reading, language and water, one day at a time.',
-        theme_color: '#0c0c0d',
-        background_color: '#0c0c0d',
+        theme_color: '#17181a',
+        background_color: '#17181a',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
