@@ -46,11 +46,31 @@ export async function searchBooks(words: string, signal: AbortSignal): Promise<F
   return readResults(await res.json());
 }
 
-export const coverUrl = (id: number, size: 'M' | 'L') => `https://covers.openlibrary.org/b/id/${id}-${size}.jpg`;
+export const COVER_HOST = 'https://covers.openlibrary.org/';
+export const coverUrl = (id: number, size: 'M' | 'L') => `${COVER_HOST}b/id/${id}-${size}.jpg`;
 
-/** Downloads a cover and shrinks it, ready to keep on the phone. */
+/**
+ * Downloads a cover and shrinks it, ready to keep on the phone. If the site lets the picture be shown but
+ * not copied, its address is kept instead, and the service worker holds on to the picture (vite.config.ts).
+ */
 export async function downloadCover(id: number, signal: AbortSignal): Promise<string> {
-  const res = await fetch(coverUrl(id, 'L'), { signal, referrerPolicy: 'no-referrer' });
-  if (!res.ok) throw new Error(`Cover failed: ${res.status}`);
-  return readCover(await res.blob());
+  const url = coverUrl(id, 'L');
+  try {
+    const res = await fetch(url, { signal, referrerPolicy: 'no-referrer' });
+    if (res.ok) return await readCover(await res.blob());
+  } catch {
+    signal.throwIfAborted();
+  }
+  await loadPicture(url, signal);
+  return url;
 }
+
+const loadPicture = (url: string, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Cover failed to load'));
+    signal.addEventListener('abort', () => reject(signal.reason));
+    img.src = url;
+  });

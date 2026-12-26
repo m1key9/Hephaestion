@@ -48,7 +48,7 @@ export interface Book {
   pages?: number;
   /** Where in the book logging began. The current page is this plus the pages logged. */
   start: number;
-  /** A small JPEG as a data URL, so that it travels in the backup file. */
+  /** A small JPEG as a data URL, so that it travels in the backup file. Rarely, an Open Library address instead. */
   cover?: string;
   at: number;
 }
@@ -437,7 +437,7 @@ const validGoal = (g: Goal) => !!g && !!habitById(g.habit) && isDay(g.from) && i
 const validBook = (b: Book) =>
   !!b && typeof b.id === 'string' && typeof b.title === 'string' && typeof b.author === 'string' && isNumber(b.start) &&
   isNumber(b.at) && (b.pages === undefined || isAmount(b.pages)) &&
-  (b.cover === undefined || (typeof b.cover === 'string' && b.cover.startsWith('data:image/')));
+  (b.cover === undefined || (typeof b.cover === 'string' && (b.cover.startsWith('data:image/') || b.cover.startsWith('https://covers.openlibrary.org/'))));
 const validExercise = (x: Exercise) => !!x && typeof x.name === 'string' && x.name !== '' && isTrack(x.track);
 const validWorkout = (w: Workout) =>
   !!w && typeof w.id === 'string' && typeof w.name === 'string' && isNumber(w.at) &&

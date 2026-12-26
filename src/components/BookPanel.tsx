@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { Log } from '../App';
 import { readCover } from '../lib/cover';
 import { pagesLogged, parseAmount, progress, removeBook, saveBook, saveSetting, type Book } from '../lib/db';
+import { CoverSearch } from './CoverSearch';
 
 /** The book being read, with ways to change it, switch to another or add one. */
 export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
@@ -93,7 +94,7 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
 
 function Cover({ book }: { book: Pick<Book, 'title' | 'cover'> }) {
   return book.cover ? (
-    <img className="cover" src={book.cover} alt="" />
+    <img className="cover" src={book.cover} alt="" referrerPolicy="no-referrer" />
   ) : (
     <span className="cover blank" aria-hidden="true">
       {book.title}
@@ -111,6 +112,7 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
   const [cover, setCover] = useState(book?.cover);
   const [problem, setProblem] = useState('');
   const [sure, setSure] = useState(false);
+  const [finding, setFinding] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   const choose = async (file: File | undefined) => {
@@ -141,6 +143,24 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
     close();
   };
 
+  if (finding) {
+    return (
+      <CoverSearch
+        start={[title, author].filter((x) => x.trim()).join(' ')}
+        pick={(found, image) => {
+          setCover(image);
+          setProblem('');
+          // What was already typed wins over what was found.
+          if (!title.trim()) setTitle(found.title);
+          if (!author.trim()) setAuthor(found.author);
+          if (!pages && found.pages) setPages(String(found.pages));
+          setFinding(false);
+        }}
+        close={() => setFinding(false)}
+      />
+    );
+  }
+
   return (
     <form className="book-form" onSubmit={submit}>
       <div className="exercise-head">
@@ -151,14 +171,19 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
       </div>
       <div className="cover-row">
         {cover && <img className="cover" src={cover} alt="Cover" />}
-        <button type="button" className="line" onClick={() => picker.current?.click()}>
-          {cover ? 'Change cover' : 'Add cover photo'}
-        </button>
-        {cover && (
-          <button type="button" className="text" onClick={() => setCover(undefined)}>
-            Remove
+        <div>
+          <button type="button" className="line" onClick={() => setFinding(true)}>
+            Find it online
           </button>
-        )}
+          <button type="button" className="line" onClick={() => picker.current?.click()}>
+            Choose a photo
+          </button>
+          {cover && (
+            <button type="button" className="text" onClick={() => setCover(undefined)}>
+              Remove cover
+            </button>
+          )}
+        </div>
         <input
           ref={picker}
           type="file"
