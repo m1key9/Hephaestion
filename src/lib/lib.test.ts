@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, describeEffort, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseEffort, progress, removeExercise, saveBook, setGoal, type Book, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, describeEffort, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseEffort, progress, removeExercise, saveBook, setGoal, type Book, type Entry, type Goal } from './db';
+import { LIBRARY_NAMES } from './library';
 import { allTime, byLabel, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
@@ -150,6 +151,12 @@ describe('coming from version 1', () => {
   });
 });
 
+describe('library', () => {
+  it('has no exercise twice', () => {
+    expect(new Set(LIBRARY_NAMES.map((n) => n.toLowerCase())).size).toBe(LIBRARY_NAMES.length);
+  });
+});
+
 describe('storage', () => {
   beforeEach(() => Promise.all(db.tables.map((t) => t.clear())));
   it('reads typed amounts', () => {
@@ -165,6 +172,12 @@ describe('storage', () => {
     expect(left[0].label).toBeUndefined();
     await clearExercise('2026-12-01');
     expect((await db.entries.toArray()).map((x) => x.habit)).toEqual(['water']);
+  });
+  it('deletes a saved exercise without touching the days it was logged on', async () => {
+    await logExercise('2026-12-01', '10x push-ups', {});
+    await removeFromCatalog('10x push-ups');
+    expect(await db.exercises.count()).toBe(0);
+    expect((await db.entries.toArray())[0].label).toBe('10x push-ups');
   });
   it('round-trips a backup without duplicating', async () => {
     await addEntry({ date: '2026-12-01', habit: 'language', amount: 15, label: 'Greek' });
