@@ -11,7 +11,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Full-size covers that could not be copied into the database. See openlibrary.ts.
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'covers', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 200 } },
+          },
+        ],
+      },
       manifest: {
         name: 'Hephaestion',
         short_name: 'Hephaestion',
