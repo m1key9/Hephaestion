@@ -2,10 +2,11 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, monthsBack, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
-import { allTime, byLabel, daysBetween, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
+import { allTime, appOnlyDays, byLabel, daysBetween, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
@@ -257,6 +258,22 @@ describe('coming from version 1', () => {
   });
 });
 
+describe('book search', () => {
+  it('keeps matches with a cover and copes with missing details', () => {
+    const docs = [
+      { key: '/works/1', title: 'The Odyssey', author_name: ['Homer', 'Emily Wilson', 'X'], cover_i: 5, number_of_pages_median: 324 },
+      { key: '/works/2', title: 'No cover' },
+      { key: '/works/3', title: 'Bare', cover_i: 6 },
+    ];
+    expect(readResults({ docs })).toEqual([
+      { key: '/works/1', title: 'The Odyssey', author: 'Homer, Emily Wilson', pages: 324, coverId: 5 },
+      { key: '/works/3', title: 'Bare', author: '', coverId: 6 },
+    ]);
+    expect(readResults(null)).toEqual([]);
+    expect(readResults({ docs: 'x' })).toEqual([]);
+  });
+});
+
 describe('library', () => {
   it('has no exercise twice', () => {
     expect(new Set(LIBRARY_NAMES.map((n) => n.toLowerCase())).size).toBe(LIBRARY_NAMES.length);
@@ -320,6 +337,21 @@ describe('storage', () => {
     expect(await db.entries.toArray()).toMatchObject([{ amount: 0, minutes: 25 }]);
     await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
     await setMeasure('language', day, 'minutes', undefined);
+    expect(await db.entries.count()).toBe(0);
+  });
+  it('notes how a language was studied without changing the yes', async () => {
+    const day = '2026-12-01';
+    await setYes('language', day, true);
+    expect(appOnlyDays(await db.entries.toArray()).size).toBe(0);
+    await toggleStudy(day, 'app');
+    expect(appOnlyDays(await db.entries.toArray()).has(day)).toBe(true);
+    await toggleStudy(day, 'textbook');
+    expect(appOnlyDays(await db.entries.toArray()).size).toBe(0);
+    const all = await db.entries.toArray();
+    expect(markFor(totalsOf(all), [], day, 'language')).toBe('done');
+    await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
+    expect(all[0].study).toEqual(['app', 'textbook']);
+    await setYes('language', day, false);
     expect(await db.entries.count()).toBe(0);
   });
   it('round-trips a backup without duplicating', async () => {

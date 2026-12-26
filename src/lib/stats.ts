@@ -93,6 +93,10 @@ export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
 export const sumOf = (entries: Entry[], habit: HabitId, key: Measure) =>
   Math.round(entries.reduce((n, e) => n + (e.habit === habit ? (e[key] ?? 0) : 0), 0) * 10) / 10;
 
+/** Language days that were only an app. They count in full but are drawn lighter. */
+export const appOnlyDays = (entries: Entry[]) =>
+  new Set(entries.filter((e) => e.habit === 'language' && e.amount > 0 && e.study?.length === 1 && e.study[0] === 'app').map((e) => e.date));
+
 /** Days it was done within a stretch of days, both ends included. */
 export const daysBetween = (t: Totals, habit: HabitId, from: string, to: string) => {
   let n = 0;

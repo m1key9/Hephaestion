@@ -1,5 +1,5 @@
 /** Shrinks a photo to cover size. A phone photo is several megabytes; this keeps it to a few dozen kilobytes. */
-export async function readCover(file: File): Promise<string> {
+export async function readCover(file: Blob): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();

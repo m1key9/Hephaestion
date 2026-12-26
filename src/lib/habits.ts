@@ -3,6 +3,13 @@ export type HabitId = 'exercise' | 'walking' | 'reading' | 'language' | 'water' 
 /** Optional numbers beside a yes. */
 export type Measure = 'minutes' | 'miles';
 
+/** How a language was studied. Either one counts in full. */
+export type Study = 'app' | 'textbook';
+export const STUDIES: { id: Study; name: string; about: string }[] = [
+  { id: 'app', name: 'Learning app', about: 'Busuu, Duolingo' },
+  { id: 'textbook', name: 'Textbook work', about: 'In-depth translation' },
+];
+
 export interface Habit {
   id: HabitId;
   name: string;

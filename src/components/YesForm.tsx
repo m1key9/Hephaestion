@@ -1,9 +1,9 @@
 import type { Log } from '../App';
-import { setMeasure, setYes } from '../lib/db';
-import type { Habit } from '../lib/habits';
+import { setMeasure, setYes, toggleStudy } from '../lib/db';
+import { STUDIES, type Habit } from '../lib/habits';
 import { NumberInput } from './NumberInput';
 
-/** A yes for the day, with a few optional numbers. */
+/** A yes for the day, with a few optional details. */
 export function YesForm({ habit, log, day }: { habit: Habit; log: Log; day: string }) {
   const { yes, measures = [], always } = habit.yesNo!;
   const entry = log.entries.find((e) => e.habit === habit.id && e.date === day);
@@ -15,6 +15,16 @@ export function YesForm({ habit, log, day }: { habit: Habit; log: Log; day: stri
         <button className="solid wide" onClick={() => setYes(habit.id, day, true)}>
           {yes}
         </button>
+      )}
+      {done && habit.id === 'language' && (
+        <div className="studies" role="group" aria-label="What did you do?">
+          {STUDIES.map((s) => (
+            <button key={s.id} aria-pressed={!!entry.study?.includes(s.id)} onClick={() => toggleStudy(day, s.id)}>
+              {s.name}
+              <small>{s.about}</small>
+            </button>
+          ))}
+        </div>
       )}
       {(done || always) && (
         <div className={measures.length > 1 ? 'pair' : undefined}>
