@@ -2,8 +2,9 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, describeEffort, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseEffort, progress, removeExercise, saveBook, setGoal, type Book, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { LIBRARY_NAMES } from './library';
+import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
 import { allTime, byLabel, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
@@ -55,9 +56,9 @@ describe('marks', () => {
 describe('all time', () => {
   const log: Entry[] = [
     e('2026-11-29', 'water', 64), e('2026-11-30', 'water', 70), e('2026-12-01', 'water', 64), e('2026-12-02', 'water', 10), e('2026-12-03', 'water', 64),
-    { ...e('2026-12-01', 'exercise', 1), label: 'Squats', weight: 100, sets: 3, reps: 5 },
-    { ...e('2026-12-02', 'exercise', 1), label: 'squats', weight: 100, sets: 3 },
-    { ...e('2026-12-02', 'exercise', 1), label: 'Push-ups', sets: 3, reps: 12 },
+    { ...e('2026-12-01', 'exercise', 1), label: 'Squats', sets: [{ id: 'a', weight: 100, reps: 5 }, { id: 'b', weight: 100, reps: 10 }] },
+    { ...e('2026-12-02', 'exercise', 1), label: 'squats', sets: [{ id: 'c', weight: 100 }] },
+    { ...e('2026-12-02', 'exercise', 1), label: 'Push-ups', sets: [{ id: 'd', reps: 12 }] },
     e('2026-12-01', 'reading', 20), e('2026-12-01', 'language', 30),
   ];
   const t = totalsOf(log);
@@ -74,27 +75,50 @@ describe('all time', () => {
   });
 });
 
-describe('weight, sets and reps', () => {
-  const day = (date: string, effort: Partial<Entry>): Entry => ({ ...e(date, 'exercise', 1), label: 'Barbell curls', ...effort });
+describe('sets', () => {
+  const day = (date: string, sets: ExerciseSet[]): Entry => ({ ...e(date, 'exercise', 1), label: 'Barbell curls', sets });
   it('reads what was typed, blank included', () => {
-    expect(parseEffort('22.5')).toBe(22.5);
-    expect(parseEffort('22,5')).toBe(22.5);
-    for (const bad of ['', '.', '1.2.3']) expect(parseEffort(bad)).toBeUndefined();
+    expect(parseNumber('22.5')).toBe(22.5);
+    expect(parseNumber('22,5')).toBe(22.5);
+    for (const bad of ['', '.', '1.2.3']) expect(parseNumber(bad)).toBeUndefined();
   });
   it('finds the last time with numbers, before the day in question', () => {
     const past = [
-      day('2026-12-01', { weight: 40, sets: 3, reps: 10 }),
-      day('2026-12-03', { weight: 45, sets: 3 }),
-      day('2026-12-04', {}),
-      day('2026-12-05', { weight: 99 }),
+      day('2026-12-01', [{ id: 'a', reps: 10 }]),
+      day('2026-12-03', [{ id: 'b', weight: 45, reps: 12 }, { id: 'c', weight: 45, reps: 20 }, { id: 'x' }]),
+      day('2026-12-04', [{ id: 'd' }]),
+      day('2026-12-05', [{ id: 'e', weight: 99 }]),
     ];
-    expect(lastTime(past, 'barbell curls', '2026-12-05')).toEqual({ weight: 45, sets: 3 });
-    expect(lastTime(past, 'Squats', '2026-12-05')).toEqual({});
+    expect(lastTime(past, 'barbell curls', '2026-12-05').map((s) => s.id)).toEqual(['b', 'c']);
+    expect(lastTime(past, 'Squats', '2026-12-05')).toEqual([]);
   });
-  it('puts them in words', () => {
-    expect(describeEffort({ weight: 45, sets: 3, reps: 10 })).toBe('45 lb, 3 × 10');
-    expect(describeEffort({ sets: 1 })).toBe('1 set');
-    expect(describeEffort({})).toBe('');
+  it('numbers ordinary sets and letters the rest', () => {
+    expect(setLabels([{ id: 'a', kind: 'warmup' }, { id: 'b' }, { id: 'c', kind: 'drop' }, { id: 'd' }, { id: 'e', kind: 'failure' }])).toEqual(['W', '1', 'D', '2', 'F']);
+  });
+  it('suggests last time first, then the set above, but never a weight for a new drop set', () => {
+    const last = [{ id: 'l', weight: 40, reps: 10 }];
+    const sets: ExerciseSet[] = [{ id: 'a' }, { id: 'b' }, { id: 'c', kind: 'drop' }];
+    expect(suggestion(sets, 0, last)?.id).toBe('l');
+    expect(suggestion(sets, 1, last)?.id).toBe('l');
+    expect(suggestion([{ id: 'a', weight: 50, reps: 8 }, { id: 'b' }], 1, last)?.id).toBe('a');
+    expect(suggestion(sets, 2, last)).toBeUndefined();
+    expect(suggestion([{ id: 'a' }], 0, [])).toBeUndefined();
+  });
+  it('fills blanks when ticked and clears them again when unticked', () => {
+    const hint = { id: 'h', weight: 40, reps: 10 };
+    const ticked = toggleDone({ id: 'a' }, hint);
+    expect(ticked).toMatchObject({ id: 'a', weight: 40, reps: 10, done: true });
+    expect(toggleDone(ticked, hint)).toEqual({ id: 'a' });
+    const typed = toggleDone({ id: 'a', reps: 20 }, hint);
+    expect(typed).toMatchObject({ weight: 40, reps: 20 });
+    expect(toggleDone(typed, hint).reps).toBe(20);
+  });
+  it('finds the best lifts', () => {
+    const r = records([{ id: 'a', weight: 100, reps: 5 }, { id: 'b', weight: 90, reps: 12 }, { id: 'c', reps: 30 }]);
+    expect(describeSet(r.heaviest!)).toBe('100 × 5');
+    expect(r.oneRep).toBe(126);
+    expect(describeSet(r.mostReps!)).toBe('30 reps');
+    expect(oneRepMax(100, 1)).toBe(100);
   });
 });
 
@@ -122,6 +146,8 @@ const VERSION_1 = {
 async function expectVersion1Kept() {
   expect(await db.entries.count()).toBe(5);
   expect((await db.entries.get('1'))!.detail).toBe('3 × 12');
+  const curls = (await db.entries.get('2'))!;
+  expect(curls.sets).toEqual([]);
   expect((await db.exercises.toArray()).map((x) => x.name).sort()).toEqual(['Barbell curls', 'Push-ups']);
   const books = await db.books.toArray();
   expect(books.map((b) => b.title)).toEqual(['The Odyssey']);
@@ -141,6 +167,38 @@ describe('coming from version 1', () => {
     old.close();
     await db.open();
     await expectVersion1Kept();
+  });
+  it('gives every set of a version 2 entry its own line', async () => {
+    const rows = [
+      { ...e('2026-12-26', 'exercise', 1), id: '1', label: 'Squats', weight: 100, sets: 3, reps: 5, detail: 'slow' },
+      { ...e('2026-12-26', 'exercise', 1), id: '2', label: 'Push-ups', reps: 12 },
+      { ...e('2026-12-26', 'exercise', 1), id: '3', label: 'Dips', sets: 900 },
+      { ...e('2026-12-26', 'exercise', 1), id: '4' },
+      { ...e('2026-12-26', 'water', 16), id: '5' },
+    ];
+    const check = async () => {
+      const [squats, pushups, dips, plain, water] = await Promise.all(['1', '2', '3', '4', '5'].map((id) => db.entries.get(id)));
+      expect(squats!.sets).toHaveLength(3);
+      expect(squats!.sets![2]).toMatchObject({ weight: 100, reps: 5, done: true });
+      expect(squats).toMatchObject({ detail: 'slow' });
+      expect('weight' in squats! || 'reps' in squats!).toBe(false);
+      expect(pushups!.sets).toHaveLength(1);
+      expect(dips!.sets).toHaveLength(50);
+      expect(dips!.detail).toBe('900 sets');
+      expect(plain!.sets).toBeUndefined();
+      expect(water!.amount).toBe(16);
+    };
+    db.close();
+    await Dexie.delete('hephaestion-habits');
+    const old = new Dexie('hephaestion-habits');
+    old.version(2).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key', books: 'id', exercises: 'name' });
+    await old.table('entries').bulkAdd(rows);
+    old.close();
+    await db.open();
+    await check();
+    await Promise.all(db.tables.map((t) => t.clear()));
+    await importBackup({ app: 'hephaestion-habits', version: 2, goals: [], settings: [], books: [], exercises: [], entries: rows });
+    await check();
   });
   it('restores a version 1 backup the same way, even twice', async () => {
     await Promise.all(db.tables.map((t) => t.clear()));
@@ -173,8 +231,30 @@ describe('storage', () => {
     await clearExercise('2026-12-01');
     expect((await db.entries.toArray()).map((x) => x.habit)).toEqual(['water']);
   });
+  it('saves a workout and starts it another day, skipping what is there', async () => {
+    const drop: ExerciseSet[] = [{ id: 'a', reps: 1 }, { id: 'b', kind: 'drop', reps: 1 }];
+    await logExercise('2026-12-01', 'Squats', drop);
+    await logExercise('2026-12-01', 'Running', []);
+    const on = async (d: string) => (await db.entries.where('date').equals(d).toArray()).sort((a, b) => a.at - b.at);
+    await saveWorkout('Legs', await on('2026-12-01'));
+    await saveWorkout('legs', await on('2026-12-01'));
+    const [w] = await db.workouts.toArray();
+    expect(await db.workouts.count()).toBe(1);
+    await logExercise('2026-12-02', 'running', []);
+    await startWorkout('2026-12-02', w);
+    const next = await on('2026-12-02');
+    expect(next.map((x) => x.label)).toEqual(['Running', 'Squats']);
+    expect(next[0].track).toBe('cardio');
+    expect(next[1].sets!.map((s) => s.kind)).toEqual([undefined, 'drop']);
+    await moveExercise('2026-12-02', next[1].id, -1);
+    expect((await on('2026-12-02')).map((x) => x.label)).toEqual(['Squats', 'Running']);
+    const file = JSON.parse(JSON.stringify(await exportBackup()));
+    await db.workouts.clear();
+    await importBackup(file);
+    expect((await db.workouts.toArray())[0].exercises).toHaveLength(2);
+  });
   it('deletes a saved exercise without touching the days it was logged on', async () => {
-    await logExercise('2026-12-01', '10x push-ups', {});
+    await logExercise('2026-12-01', '10x push-ups', []);
     await removeFromCatalog('10x push-ups');
     expect(await db.exercises.count()).toBe(0);
     expect((await db.entries.toArray())[0].label).toBe('10x push-ups');
@@ -183,7 +263,7 @@ describe('storage', () => {
     await addEntry({ date: '2026-12-01', habit: 'language', amount: 15, label: 'Greek' });
     await setGoal('language', '2026-12-01', 45);
     await saveBook({ title: 'The Odyssey', author: 'Homer', pages: 300, start: 0, cover: 'data:image/jpeg;base64,AA' });
-    await logExercise('2026-12-01', 'Squats', {});
+    await logExercise('2026-12-01', 'Squats', []);
     const file = JSON.parse(JSON.stringify(await exportBackup()));
     await importBackup(file);
     expect(await db.entries.count()).toBe(2);

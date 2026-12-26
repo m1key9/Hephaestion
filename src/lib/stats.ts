@@ -76,9 +76,14 @@ export function byLabel(entries: Entry[], habit: HabitId): { label: string; tota
   return [...groups.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
 }
 
-/** Weight times sets times reps. An exercise with no weight, or missing a count, adds nothing. */
+const setsIn = (entries: Entry[]) => entries.flatMap((e) => (e.habit === 'exercise' ? (e.sets ?? []) : []));
+
+/** Weight times reps, over every set that has both. */
 export const poundsLifted = (entries: Entry[]) =>
-  Math.round(entries.reduce((n, e) => n + (e.habit === 'exercise' ? (e.weight ?? 0) * (e.sets ?? 0) * (e.reps ?? 0) : 0), 0));
+  Math.round(setsIn(entries).reduce((n, s) => n + (s.weight ?? 0) * (s.reps ?? 0), 0));
+
+export const milesCovered = (entries: Entry[]) =>
+  Math.round(setsIn(entries).reduce((n, s) => n + (s.miles ?? 0), 0) * 10) / 10;
 
 export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
   [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === HABITS.length).length;

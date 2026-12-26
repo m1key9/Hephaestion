@@ -1,3 +1,5 @@
+import type { Track } from './sets';
+
 /** Common exercises to pick from. Picking one copies its name into the saved list. */
 export const LIBRARY: Record<string, string[]> = {
   Chest: [
@@ -31,3 +33,13 @@ export const LIBRARY: Record<string, string[]> = {
 };
 
 export const LIBRARY_NAMES = Object.values(LIBRARY).flat();
+
+const HELD = ['plank', 'side plank'];
+const BY_DISTANCE = ['running', 'walking', 'cycling', 'rowing', 'swimming', 'stair climber', 'elliptical', 'hiking'];
+
+/** How a known exercise is measured. Anything else is weight and reps. */
+export function trackFor(name: string): Track | undefined {
+  const n = name.trim().toLowerCase();
+  if (HELD.includes(n)) return 'time';
+  return BY_DISTANCE.includes(n) ? 'cardio' : undefined;
+}

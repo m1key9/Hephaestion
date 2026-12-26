@@ -61,7 +61,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
           <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>
           {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} today={today} />}
         </div>
-        <LogForm key={day} habit={habit} log={log} day={day} />
+        <LogForm key={day} habit={habit} log={log} day={day} today={today} />
         {!habit.yesNo && entries.length > 0 && (
           <ul className="entries">
             {entries.map((e) => (
