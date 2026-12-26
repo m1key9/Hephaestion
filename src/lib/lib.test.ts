@@ -1,87 +1,69 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
-import { addDays, fromKey, toKey, weekRow, yearCells } from './dates';
-import { streakInfo } from './streaks';
-import { bumpCount, db, exportBackup, importBackup, moveTracker, setEntryValue, sortTrackers, toggleEntry } from './db';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
+import { addEntry, db, exportBackup, importBackup, parseAmount, setGoal, type Entry, type Goal } from './db';
+import { doneCount, goalOn, markFor, streak, totalFor, totalsOf } from './stats';
+
+const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
 describe('dates', () => {
-  it('round-trips keys and crosses month/year boundaries', () => {
-    expect(toKey(fromKey('2026-03-09'))).toBe('2026-03-09');
-    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-    expect(addDays('2024-03-01', -1)).toBe('2024-02-29');
+  it('lays a month out from Sunday', () => {
+    const cells = monthCells('2026-12'); // the 1st is a Tuesday
+    expect(cells.slice(0, 3)).toEqual([null, null, '2026-12-01']);
+    expect(cells.at(-1)).toBe('2026-12-31');
+    expect(monthCells('2028-02').filter(Boolean)).toHaveLength(29);
   });
-
-  it('lays out a year in Monday-first week rows', () => {
-    const cells = yearCells(2026);
-    expect(cells).toHaveLength(365);
-    // 2026-01-01 is a Thursday.
-    expect(cells[0]).toEqual({ key: '2026-01-01', col: 3, row: 0 });
-    expect(weekRow(fromKey('2026-01-05'))).toBe(1); // first Monday
-    expect(yearCells(2024)).toHaveLength(366);
+  it('steps over month and year ends', () => {
+    expect(shiftDay('2027-01-01', -1)).toBe('2026-12-31');
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(isDay('2026-02-30')).toBe(false);
   });
 });
 
-describe('streaks', () => {
-  it('counts current streak from yesterday when today is not marked', () => {
-    const s = streakInfo(new Set(['2026-11-24', '2026-11-25', '2026-11-26']), '2026-11-27');
-    expect(s.current).toBe(3);
+describe('marks', () => {
+  const goals: Goal[] = [{ habit: 'water', from: '2026-12-10', value: 100 }];
+  it('adds up a day and compares it with the goal', () => {
+    const t = totalsOf([e('2026-12-01', 'water', 16), e('2026-12-01', 'water', 48), e('2026-12-02', 'water', 63)]);
+    expect(totalFor(t, '2026-12-01', 'water')).toBe(64);
+    expect(markFor(t, goals, '2026-12-01', 'water')).toBe('done');
+    expect(markFor(t, goals, '2026-12-02', 'water')).toBe('part');
+    expect(markFor(t, goals, '2026-12-03', 'water')).toBe('none');
   });
-  it('tracks longest and total', () => {
-    const s = streakInfo(new Set(['2026-01-01', '2026-01-02', '2026-01-03', '2026-02-10', '2026-11-27']), '2026-11-27');
-    expect(s).toEqual({ current: 1, longest: 3, total: 5 });
+  it('keeps the old goal for days before a change', () => {
+    expect(goalOn(goals, 'water', '2026-12-09')).toBe(64);
+    expect(goalOn(goals, 'water', '2026-12-10')).toBe(100);
   });
-  it('is zero when the chain is broken', () => {
-    expect(streakInfo(new Set(['2026-11-20']), '2026-11-27').current).toBe(0);
+  it('counts only finished habits', () => {
+    const t = totalsOf([e('2026-12-01', 'water', 64), e('2026-12-01', 'exercise', 1), e('2026-12-01', 'reading', 3)]);
+    expect(doneCount(t, [], '2026-12-01')).toBe(2);
+  });
+  it('does not break a streak on an unfinished today', () => {
+    const t = totalsOf([e('2026-12-01', 'reading', 20), e('2026-12-02', 'reading', 25), e('2026-12-03', 'reading', 5)]);
+    expect(streak(t, [], 'reading', '2026-12-03')).toBe(2);
+    expect(streak(t, [], 'reading', '2026-12-04')).toBe(0);
   });
 });
 
-describe('db', () => {
-  it('toggles entries, stores optional detail, and round-trips a backup', async () => {
-    await db.trackers.put({ id: 't1', name: 'Gym', color: '#f00', fields: [], createdAt: 1, archived: false });
-    await toggleEntry('2026-11-27', 't1');
+describe('storage', () => {
+  beforeEach(() => Promise.all(db.tables.map((t) => t.clear())));
+  it('reads typed amounts', () => {
+    expect(parseAmount(' 12 ')).toBe(12);
+    for (const bad of ['', '0', '-4', 'abc', '10000']) expect(parseAmount(bad)).toBeNull();
+  });
+  it('round-trips a backup without duplicating', async () => {
+    await addEntry({ date: '2026-12-01', habit: 'language', amount: 15, label: 'Greek' });
+    await setGoal('language', '2026-12-01', 45);
+    const file = JSON.parse(JSON.stringify(await exportBackup()));
+    await importBackup(file);
     expect(await db.entries.count()).toBe(1);
-    await setEntryValue('2026-11-27', 't1', 'f1', 5);
-    expect((await db.entries.get('2026-11-27|t1'))?.values).toEqual({ f1: 5 });
-
-    const backup = await exportBackup();
-    await toggleEntry('2026-11-27', 't1');
+    await db.entries.clear();
+    await importBackup(file);
+    expect((await db.entries.toArray())[0].label).toBe('Greek');
+  });
+  it('refuses a damaged or foreign file and changes nothing', async () => {
+    await expect(importBackup({ app: 'other' })).rejects.toThrow();
+    const file = await exportBackup();
+    await expect(importBackup({ ...file, entries: [e('2026-13-01', 'water', 8)] })).rejects.toThrow();
     expect(await db.entries.count()).toBe(0);
-    await importBackup(JSON.parse(JSON.stringify(backup)));
-    expect(await db.entries.count()).toBe(1);
-    await expect(importBackup({ nope: true })).rejects.toThrow();
-  });
-
-  it('counts repeat occurrences and unmarks at zero', async () => {
-    await bumpCount('2026-11-26', 't1', 1);
-    await bumpCount('2026-11-26', 't1', 1);
-    expect((await db.entries.get('2026-11-26|t1'))?.count).toBe(2);
-    await bumpCount('2026-11-26', 't1', -1);
-    await bumpCount('2026-11-26', 't1', -1);
-    expect(await db.entries.get('2026-11-26|t1')).toBeUndefined();
-  });
-
-  it('reorders trackers', async () => {
-    await db.trackers.put({ id: 't2', name: 'Latin', color: '#ff0', fields: [], createdAt: 2, archived: false });
-    await moveTracker(await db.trackers.toArray(), 't2', -1);
-    expect(sortTrackers(await db.trackers.toArray()).map((t) => t.id)).toEqual(['t2', 't1']);
-  });
-});
-
-describe('deadlines', async () => {
-  const { deadlineIcs, daysUntil } = await import('./ics');
-  it('counts days to a deadline', () => {
-    expect(daysUntil('2026-12-01', '2026-11-27')).toBe(4);
-    expect(daysUntil('2026-11-20', '2026-11-27')).toBe(-7);
-  });
-  it('writes an all-day calendar event with reminders', () => {
-    const ics = deadlineIcs(
-      { id: 'd1', title: 'Latin exam, part 2', date: '2026-12-10', remindDays: 3, done: false, createdAt: 0 },
-      new Date(Date.UTC(2026, 10, 27)),
-    );
-    expect(ics).toContain('SUMMARY:Latin exam\\, part 2');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20261210');
-    expect(ics).toContain('DTEND;VALUE=DATE:20261211');
-    expect(ics).toContain('TRIGGER:PT9H');
-    expect(ics).toContain('TRIGGER:-P2DT15H');
   });
 });

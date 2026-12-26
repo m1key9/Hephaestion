@@ -1,0 +1,136 @@
+import { useState, type FormEvent } from 'react';
+import type { Calendar, Log } from '../App';
+import { dayLabel, monthName, monthOf } from '../lib/dates';
+import { parseAmount, removeEntry, setGoal } from '../lib/db';
+import { unitFor, type Habit } from '../lib/habits';
+import { goalOn, markFor, streak, totalFor } from '../lib/stats';
+import { LogForm } from './LogForm';
+import { Arrow, MonthGrid, MonthNav } from './MonthGrid';
+
+interface Props {
+  habit: Habit;
+  log: Log;
+  calendar: Calendar;
+  back: () => void;
+}
+
+const MARK_WORDS = { none: 'nothing logged', part: 'logged, under goal', done: 'goal met' };
+
+export function HabitPage({ habit, log, calendar, back }: Props) {
+  const { totals, goals } = log;
+  const { month, day, today } = calendar;
+  const total = totalFor(totals, day, habit.id);
+  const goal = goalOn(goals, habit.id, day);
+  const entries = log.entries.filter((e) => e.date === day && e.habit === habit.id).sort((a, b) => a.at - b.at);
+  const run = streak(totals, goals, habit.id, today);
+  const doneDays = new Set(
+    log.entries
+      .filter((e) => e.habit === habit.id && monthOf(e.date) === month && markFor(totals, goals, e.date, habit.id) === 'done')
+      .map((e) => e.date),
+  ).size;
+
+  return (
+    <main className="page" data-habit={habit.id}>
+      <header className="habit-head">
+        <button className="back" onClick={back}>
+          <Arrow left /> All habits
+        </button>
+        <h1>{habit.name}</h1>
+      </header>
+
+      <div className="bar month-bar">
+        <h2>
+          {monthName(month)} {month.slice(0, 4)}
+        </h2>
+        <MonthNav calendar={calendar} />
+      </div>
+      <MonthGrid
+        calendar={calendar}
+        describe={(d) => MARK_WORDS[markFor(totals, goals, d, habit.id)]}
+        render={(d) => <Cross mark={markFor(totals, goals, d, habit.id)} />}
+      />
+      <p className="stats">
+        {doneDays} {doneDays === 1 ? 'day' : 'days'} this month. {run} in a row.
+      </p>
+
+      <section className="day">
+        <div className="day-head">
+          <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
+        </div>
+        <div className="score">
+          <strong>{total}</strong>
+          <GoalEditor key={goal} habit={habit} goal={goal} today={today} />
+        </div>
+        <LogForm key={day} habit={habit} log={log} day={day} remaining={goal - total} />
+        {entries.length > 0 && (
+          <ul className="entries">
+            {entries.map((e) => (
+              <li key={e.id}>
+                <span>
+                  {habit.id === 'exercise' ? (
+                    <>
+                      <b>{e.label ?? 'Exercised'}</b> {e.detail}
+                    </>
+                  ) : (
+                    <>
+                      <b>
+                        {e.amount} {unitFor(habit, e.amount)}
+                      </b>{' '}
+                      {e.label}
+                    </>
+                  )}
+                </span>
+                <button className="text" aria-label={`Remove ${e.label ?? e.amount}`} onClick={() => removeEntry(e.id)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}
+
+/** An X when the goal was met, half of one when something was logged but fell short. */
+function Cross({ mark }: { mark: 'none' | 'part' | 'done' }) {
+  if (mark === 'none') return null;
+  return (
+    <svg className="cross" viewBox="0 0 40 40" aria-hidden="true">
+      <path d={mark === 'done' ? 'M6 34L34 6M6 6l28 28' : 'M6 34L34 6'} />
+    </svg>
+  );
+}
+
+function GoalEditor({ habit, goal, today }: { habit: Habit; goal: number; today: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = parseAmount(draft ?? '');
+
+  if (draft === null) {
+    return (
+      <button className="goal" onClick={() => setDraft(String(goal))}>
+        <span>
+          of {goal} {unitFor(habit, goal)}
+        </span>
+        <u>Change goal</u>
+      </button>
+    );
+  }
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (value === null) return;
+    await setGoal(habit.id, today, value);
+    setDraft(null);
+  };
+  return (
+    <form className="goal-form" onSubmit={save}>
+      <label htmlFor="goal">Daily {habit.unit[1]}, from today on</label>
+      <div className="row">
+        <input id="goal" inputMode="numeric" autoFocus value={draft} onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} />
+        <button className="solid" disabled={value === null}>
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}

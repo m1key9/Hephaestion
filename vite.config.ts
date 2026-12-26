@@ -11,16 +11,18 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         name: 'Hephaestion',
         short_name: 'Hephaestion',
-        description: 'A field of days. Track, write, reflect.',
-        theme_color: '#111111',
-        background_color: '#111111',
+        description: 'Exercise, reading, language and water, one day at a time.',
+        theme_color: '#0c0c0d',
+        background_color: '#0c0c0d',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
         ],
       },

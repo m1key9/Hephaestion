@@ -6,15 +6,19 @@ into `main`, merge it, and confirm the "Deploy to GitHub Pages" run succeeds. Th
 https://m1key9.github.io/Hephaestion/. Don't ask the owner to merge.
 
 ## The app
-A private, phone-first life companion (PWA, all data on-device in IndexedDB via Dexie):
-Home (today, deadlines, latest reflection) → the field (endless grey plane, one month per row) → day panel.
-Deadlines export to the phone calendar (.ics). Claude writes weekly reflections, monthly chapters and a living
-arc using the owner's own API key, stored only on the device, behind a monthly budget. Sealed notes are never sent.
+A simple daily habit tracker, used only on the owner's iPhone from the Home Screen (PWA). Rebuilt from scratch in
+December 2026; the earlier app is in git history only.
+- Four habits: exercise (named exercises), reading (pages, current book), language (minutes, per language), water (ounces).
+- Main month grid: each day's four corners are the four habits. Habit page: an X per day the goal was met, half an X if under.
+- Goals are stored with the date they start from, so changing one never alters past days.
+- All data is on the phone, in the Dexie database `hephaestion-habits`. No server, no accounts, no Claude calls.
+  Never change the schema without a Dexie version upgrade: the phone holds the only copy.
+- The old app's database, `hephaestion`, is left alone unless the owner deletes it from the data page.
 
 ## Commands
 - `npm test` (vitest) and `npm run build` (tsc + vite) must pass before publishing.
 - `npm run dev` for local development.
 
 ## Style the owner wants
-Muted grey field with drifting particles; sleek sans (Instrument Sans); violet `#8f6bff` as the one accent;
-soft rounded UI, not boxy or uniform. No concrete textures, no serif, no orange/red accents.
+Dark, minimal, postmodern, brutalist. Simple and uncluttered. Near-black ground, bone text, heavy condensed Archivo,
+square edges, flat colour. One colour per habit, used only for that habit.
