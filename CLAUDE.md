@@ -21,5 +21,7 @@ December 2026; the earlier app is in git history only.
 - `npm run dev` for local development.
 
 ## Style the owner wants
-Dark, minimal, postmodern, brutalist. Simple and uncluttered. Near-black ground, bone text, heavy condensed Archivo,
-square edges, flat colour. One colour per habit, used only for that habit.
+Dark, minimal, postmodern, blocky. Simple and uncluttered. Low contrast: soft greys on dark grey, never white on black,
+with small text still at 4.5:1 or better. Slim, sleek sans: Helvetica Neue, already on the iPhone, light at large sizes,
+in sentence case. No comic, serif, condensed or heavy display type. Square edges, flat muted colour, one colour per
+habit, used only for that habit.
