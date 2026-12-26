@@ -8,8 +8,9 @@ https://m1key9.github.io/Hephaestion/. Don't ask the owner to merge.
 ## The app
 A simple daily habit tracker, used only on the owner's iPhone from the Home Screen (PWA). Rebuilt from scratch in
 December 2026; the earlier app is in git history only.
-- Five habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, logged set by set the way the Strong app does: last time shown, tick when done, warm-up/drop/failure sets, rest timer, saved workouts, history; `library.ts` is the built-in list to pick from), reading (pages; books with cover, title, author, total pages and percent through), walking (yes or no; minutes and miles optional), language (a goal in the owner's words, yes or no; minutes optional and never decide the yes), water (ounces).
-- Main month grid: each day is the date plus one part per habit. Days before `walkingFrom` count as complete without walking. Habit page: an X per day the goal was met, half an X if under.
+- Four daily habits: exercise (one yes per day, no count or goal; exercises from a saved catalog are optional details under it, logged set by set the way the Strong app does: last time shown, tick when done, warm-up/drop/failure sets, rest timer, saved workouts, history; `library.ts` is the built-in list to pick from), reading (pages; books with cover, title, author, total pages and percent through), language (a goal in the owner's words, yes or no; minutes optional and never decide the yes), water (ounces).
+- Two optional habits, done a few times a week: walking (minutes, miles) and meditating (minutes). They never count towards a complete day, never read as missed and have no streaks.
+- Main month grid: a day's four corners are the daily habits, with a strip along the bottom for optional ones done. Habit page: an X per day the goal was met, half an X if under.
 - All-time stats page: totals per habit, best streaks, times per exercise, minutes and miles. Worked out from the entries, never stored.
 - Goals are stored with the date they start from, so changing one never alters past days.
 - All data is on the phone, in the Dexie database `hephaestion-habits`. No server, no accounts, no Claude calls.

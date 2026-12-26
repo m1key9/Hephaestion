@@ -6,7 +6,7 @@ import { ALL_FIELDS, blankSets, hasNumbers, kindsOf, type ExerciseSet, type SetK
 
 /**
  * One thing logged. A day's total is the sum of its entries.
- * Walking and language have a single entry a day, with an amount of 1 for a yes. An amount of 0
+ * Walking, meditating and language have a single entry a day, with an amount of 1 for a yes. An amount of 0
  * means that only the optional numbers were filled in.
  */
 export interface Entry {
@@ -22,7 +22,7 @@ export interface Entry {
   sets?: ExerciseSet[];
   /** Exercise only. Weight and reps when left out. */
   track?: Track;
-  /** Walking and language only. */
+  /** Walking, meditating and language only. */
   minutes?: number;
   /** Walking only. */
   miles?: number;
@@ -68,8 +68,6 @@ export interface Settings {
   bookId: string;
   /** The language goal, in the owner's words. */
   languageGoal: string;
-  /** The day walking was added. Earlier days can be complete without it. */
-  walkingFrom: string;
   installHintClosed: boolean;
   /** Seconds to rest after a set. Zero turns the timer off. */
   rest: number;
@@ -173,7 +171,6 @@ const dayEntryId = (habit: HabitId, date: string) => `${habit}|${date}`;
 /**
  * Up to version 3, language was minutes per language against a goal in minutes. This turns each day
  * into one entry: a yes if the goal was met, the minutes, and a note of which languages they were.
- * It also marks the day walking was added.
  */
 async function adoptVersion3(tx: Transaction): Promise<void> {
   const entries = tx.table<Entry, string>('entries');
@@ -200,7 +197,6 @@ async function adoptVersion3(tx: Transaction): Promise<void> {
     await entries.bulkDelete(old.map((e) => e.id));
   }
   if (!(await settings.get('languageGoal'))) await settings.put({ key: 'languageGoal', value: `${goalOn(today)} minutes` });
-  if (!(await settings.get('walkingFrom'))) await settings.put({ key: 'walkingFrom', value: today });
   await settings.bulkDelete(['languages', 'language']);
 }
 
@@ -226,7 +222,7 @@ export const setGoal = (habit: HabitId, from: string, value: number) => db.goals
 
 export const saveSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => db.settings.put({ key, value });
 
-// ---- walking and language ----
+// ---- walking, meditating and language ----
 
 /** Changes a day's single entry, creating it when needed and dropping it once nothing is left in it. */
 const changeDay = (habit: HabitId, date: string, change: (e: Entry) => Entry) =>
@@ -429,7 +425,7 @@ const validSetting = (s: SettingRow) => {
   if (!s) return false;
   if (s.key === 'languages') return Array.isArray(s.value) && s.value.every((v) => typeof v === 'string');
   if (s.key === 'rest') return isNumber(s.value) && s.value >= 0;
-  if (s.key === 'walkingFrom') return isDay(s.value);
+  if (s.key === 'walkingFrom') return isDay(s.value); // Written by an earlier version, no longer used.
   return ['book', 'bookId', 'language', 'languageGoal'].includes(s.key) && typeof s.value === 'string';
 };
 

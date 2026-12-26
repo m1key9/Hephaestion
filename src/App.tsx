@@ -27,7 +27,7 @@ export interface Calendar {
   setMonth: (month: string) => void;
 }
 
-const DEFAULTS: Settings = { bookId: '', languageGoal: '30 minutes', walkingFrom: '', installHintClosed: false, rest: 120, restUntil: 0 };
+const DEFAULTS: Settings = { bookId: '', languageGoal: '30 minutes', installHintClosed: false, rest: 120, restUntil: 0 };
 
 /** Today's date, kept right when the app is left open past midnight or reopened the next day. */
 function useToday(): string {

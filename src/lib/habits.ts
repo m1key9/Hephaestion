@@ -1,4 +1,4 @@
-export type HabitId = 'exercise' | 'walking' | 'reading' | 'language' | 'water';
+export type HabitId = 'exercise' | 'walking' | 'reading' | 'language' | 'water' | 'meditating';
 
 /** Optional numbers beside a yes. */
 export type Measure = 'minutes' | 'miles';
@@ -9,6 +9,8 @@ export interface Habit {
   /** Unit for one, and for many. */
   unit: [string, string];
   defaultGoal: number;
+  /** Done now and then. Never needed for a complete day, and never shown as missed. */
+  optional?: boolean;
   /** Done or not done for the day, with no number to reach. */
   yesNo?: {
     /** The button that says yes. */
@@ -22,23 +24,9 @@ export interface Habit {
   quick: number[];
 }
 
-/** The order here is the order everywhere, including the five parts of a day on the main grid. */
+/** The order here is the order everywhere, including on the main grid. */
 export const HABITS: Habit[] = [
   { id: 'exercise', name: 'Exercise', unit: ['exercise', 'exercises'], defaultGoal: 1, yesNo: { yes: 'Yes, I exercised' }, quick: [] },
-  {
-    id: 'walking',
-    name: 'Walking',
-    unit: ['walk', 'walks'],
-    defaultGoal: 1,
-    yesNo: {
-      yes: 'Yes, I went on a walk',
-      measures: [
-        { key: 'minutes', ask: 'Minutes (optional)' },
-        { key: 'miles', ask: 'Miles (optional)' },
-      ],
-    },
-    quick: [],
-  },
   { id: 'reading', name: 'Reading', unit: ['page', 'pages'], defaultGoal: 20, quick: [5, 10, 20] },
   {
     id: 'language',
@@ -53,7 +41,34 @@ export const HABITS: Habit[] = [
     quick: [],
   },
   { id: 'water', name: 'Water', unit: ['ounce', 'ounces'], defaultGoal: 64, quick: [8, 12, 16] },
+  {
+    id: 'walking',
+    name: 'Walking',
+    unit: ['walk', 'walks'],
+    defaultGoal: 1,
+    optional: true,
+    yesNo: {
+      yes: 'Yes, I went on a walk',
+      measures: [
+        { key: 'minutes', ask: 'Minutes (optional)' },
+        { key: 'miles', ask: 'Miles (optional)' },
+      ],
+    },
+    quick: [],
+  },
+  {
+    id: 'meditating',
+    name: 'Meditating',
+    unit: ['session', 'sessions'],
+    defaultGoal: 1,
+    optional: true,
+    yesNo: { yes: 'Yes, I meditated', measures: [{ key: 'minutes', ask: 'Minutes (optional)' }] },
+    quick: [],
+  },
 ];
+
+export const DAILY = HABITS.filter((h) => !h.optional);
+export const OPTIONAL = HABITS.filter((h) => h.optional);
 
 export const habitById = (id: string): Habit | undefined => HABITS.find((h) => h.id === id);
 
