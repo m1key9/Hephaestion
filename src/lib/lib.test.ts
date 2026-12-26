@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, exportBackup, importBackup, parseAmount, removeExercise, setGoal, type Entry, type Goal } from './db';
+import { addEntry, clearExercise, db, describeEffort, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseEffort, progress, removeExercise, saveBook, setGoal, type Book, type Entry, type Goal } from './db';
 import { doneCount, goalOn, markFor, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
@@ -50,6 +51,83 @@ describe('marks', () => {
   });
 });
 
+describe('weight, sets and reps', () => {
+  const day = (date: string, effort: Partial<Entry>): Entry => ({ ...e(date, 'exercise', 1), label: 'Barbell curls', ...effort });
+  it('reads what was typed, blank included', () => {
+    expect(parseEffort('22.5')).toBe(22.5);
+    expect(parseEffort('22,5')).toBe(22.5);
+    for (const bad of ['', '.', '1.2.3']) expect(parseEffort(bad)).toBeUndefined();
+  });
+  it('finds the last time with numbers, before the day in question', () => {
+    const past = [
+      day('2026-12-01', { weight: 40, sets: 3, reps: 10 }),
+      day('2026-12-03', { weight: 45, sets: 3 }),
+      day('2026-12-04', {}),
+      day('2026-12-05', { weight: 99 }),
+    ];
+    expect(lastTime(past, 'barbell curls', '2026-12-05')).toEqual({ weight: 45, sets: 3 });
+    expect(lastTime(past, 'Squats', '2026-12-05')).toEqual({});
+  });
+  it('puts them in words', () => {
+    expect(describeEffort({ weight: 45, sets: 3, reps: 10 })).toBe('45 lb, 3 × 10');
+    expect(describeEffort({ sets: 1 })).toBe('1 set');
+    expect(describeEffort({})).toBe('');
+  });
+});
+
+describe('books', () => {
+  const book: Book = { id: 'b1', title: 'The Odyssey', author: 'Homer', pages: 300, start: 100, at: 0 };
+  const read = (n: number): Entry => ({ ...e('2026-12-01', 'reading', n), bookId: 'b1' });
+  it('works out the page and percent, and stops at the end', () => {
+    expect(progress(book, [read(50), { ...read(20), bookId: 'other' }])).toEqual({ page: 150, percent: 50 });
+    expect(progress(book, [read(199)])).toEqual({ page: 299, percent: 99 });
+    expect(progress(book, [read(500)])).toEqual({ page: 300, percent: 100 });
+    expect(progress({ ...book, pages: undefined }, [read(5)])).toEqual({ page: 105, percent: null });
+  });
+});
+
+const VERSION_1 = {
+  entries: [
+    { ...e('2026-12-26', 'exercise', 1), id: '1', label: 'Push-ups', detail: '3 × 12' },
+    { ...e('2026-12-26', 'exercise', 1), id: '2', label: 'Barbell curls' },
+    { ...e('2026-12-26', 'exercise', 1), id: '3', label: 'push-ups' },
+    { ...e('2026-12-26', 'reading', 10), id: '4', label: 'The Odyssey' },
+    { ...e('2026-12-26', 'water', 16), id: '5' },
+  ],
+  settings: [{ key: 'book', value: 'The Odyssey' }, { key: 'language', value: 'Latin' }],
+};
+async function expectVersion1Kept() {
+  expect(await db.entries.count()).toBe(5);
+  expect((await db.entries.get('1'))!.detail).toBe('3 × 12');
+  expect((await db.exercises.toArray()).map((x) => x.name).sort()).toEqual(['Barbell curls', 'Push-ups']);
+  const books = await db.books.toArray();
+  expect(books.map((b) => b.title)).toEqual(['The Odyssey']);
+  expect((await db.entries.get('4'))!.bookId).toBe(books[0].id);
+  expect((await db.settings.get('bookId'))!.value).toBe(books[0].id);
+  expect((await db.settings.get('language'))!.value).toBe('Latin');
+}
+
+describe('coming from version 1', () => {
+  it('upgrades the phone’s database without losing anything', async () => {
+    db.close();
+    await Dexie.delete('hephaestion-habits');
+    const old = new Dexie('hephaestion-habits');
+    old.version(1).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key' });
+    await old.table('entries').bulkAdd(VERSION_1.entries);
+    await old.table('settings').bulkAdd(VERSION_1.settings);
+    old.close();
+    await db.open();
+    await expectVersion1Kept();
+  });
+  it('restores a version 1 backup the same way, even twice', async () => {
+    await Promise.all(db.tables.map((t) => t.clear()));
+    const file = { app: 'hephaestion-habits', version: 1, goals: [], ...VERSION_1 };
+    await importBackup(file);
+    await importBackup(file);
+    await expectVersion1Kept();
+  });
+});
+
 describe('storage', () => {
   beforeEach(() => Promise.all(db.tables.map((t) => t.clear())));
   it('reads typed amounts', () => {
@@ -69,12 +147,16 @@ describe('storage', () => {
   it('round-trips a backup without duplicating', async () => {
     await addEntry({ date: '2026-12-01', habit: 'language', amount: 15, label: 'Greek' });
     await setGoal('language', '2026-12-01', 45);
+    await saveBook({ title: 'The Odyssey', author: 'Homer', pages: 300, start: 0, cover: 'data:image/jpeg;base64,AA' });
+    await logExercise('2026-12-01', 'Squats', {});
     const file = JSON.parse(JSON.stringify(await exportBackup()));
     await importBackup(file);
-    expect(await db.entries.count()).toBe(1);
-    await db.entries.clear();
+    expect(await db.entries.count()).toBe(2);
+    await Promise.all(db.tables.map((t) => t.clear()));
     await importBackup(file);
-    expect((await db.entries.toArray())[0].label).toBe('Greek');
+    expect((await db.entries.toArray()).map((x) => x.label).sort()).toEqual(['Greek', 'Squats']);
+    expect((await db.books.toArray())[0]).toMatchObject({ author: 'Homer', cover: 'data:image/jpeg;base64,AA' });
+    expect(await db.exercises.count()).toBe(1);
   });
   it('refuses a damaged or foreign file and changes nothing', async () => {
     await expect(importBackup({ app: 'other' })).rejects.toThrow();

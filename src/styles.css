@@ -36,13 +36,14 @@ button:disabled { cursor: default; }
   padding: 0 14px calc(env(safe-area-inset-bottom) + 24px);
 }
 
-h1, h2, .year, .name, .score strong {
+h1, h2, h3, .year, .name, .score strong {
   font-stretch: var(--condensed);
   font-weight: 850;
   line-height: 0.86;
   text-transform: uppercase;
 }
 h2 { font-size: 28px; }
+h3 { font-size: 24px; overflow-wrap: anywhere; }
 
 /* ---- top of each page ---- */
 
@@ -135,7 +136,6 @@ small { font-size: 14px; color: var(--dim); }
 input { width: 100%; min-width: 0; height: 50px; padding: 0 12px; border: 2px solid var(--edge); background: var(--ground); appearance: none; }
 input:focus { outline: 0; border-color: var(--bone); }
 input::placeholder { color: #85858b; opacity: 1; }
-.book { font-weight: 700; font-size: 18px; }
 
 .solid, .line { min-height: 50px; padding: 0 20px; font-weight: 750; }
 .solid { background: var(--accent); color: var(--ground); }
@@ -161,6 +161,43 @@ input::placeholder { color: #85858b; opacity: 1; }
 .entries span { min-width: 0; overflow-wrap: anywhere; color: var(--dim); }
 .entries b { color: var(--bone); }
 .entries .text { margin-right: -8px; }
+
+/* ---- exercises ---- */
+
+.exercise, .catalog, .shelf, .book-form { border-top: 2px solid var(--edge); padding: 6px 0 10px; }
+.exercise-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.exercise-head .text { margin-right: -8px; }
+.last { font-size: 14px; color: var(--dim); padding-bottom: 8px; }
+.effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding-bottom: 6px; }
+.effort input { height: 60px; font-size: 26px; font-weight: 850; font-stretch: var(--condensed); font-variant-numeric: tabular-nums; }
+
+.catalog ul { max-height: 340px; overflow-y: auto; margin-top: 3px; }
+.catalog li button { width: 100%; min-height: 50px; padding: 0 12px; margin-bottom: 3px; background: var(--slab); text-align: left; font-weight: 650; display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.catalog li button:disabled { background: none; color: var(--dim); }
+.catalog li span { font-size: 14px; font-weight: 400; color: var(--dim); flex: none; }
+
+/* ---- books ---- */
+
+.cover { display: block; width: 112px; aspect-ratio: 2 / 3; object-fit: cover; flex: none; background: var(--slab); }
+.cover.blank { padding: 8px; overflow: hidden; background: var(--accent); color: var(--ground); font-stretch: var(--condensed); font-weight: 850; font-size: 20px; line-height: 0.95; text-transform: uppercase; overflow-wrap: anywhere; }
+.book { display: flex; gap: 14px; padding-bottom: 6px; }
+.book-text { flex: 1; min-width: 0; font-size: 15px; }
+.book-text p { color: var(--dim); padding-top: 4px; }
+.book-text strong { display: block; padding-top: 12px; font-size: 44px; font-stretch: var(--condensed); font-weight: 850; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.book-text .text { margin-left: -8px; margin-right: 8px; }
+.track { display: block; height: 6px; margin-top: 6px; background: var(--edge); }
+.track span { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+
+.shelf li button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px; margin-bottom: 3px; background: var(--slab); text-align: left; }
+.shelf li button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--bone); }
+.shelf li span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.shelf .cover { width: 44px; }
+.shelf .cover.blank { font-size: 9px; padding: 3px; }
+.shelf small { display: block; }
+.book-form { display: grid; gap: 10px; }
+.cover-row { display: flex; align-items: center; gap: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label input { margin-top: 4px; font-size: 16px; color: var(--bone); }
 
 .hint { border: 2px solid var(--bone); padding: 12px 12px 0; margin-bottom: 14px; font-size: 15px; }
 .hint .text { margin-left: -8px; }
