@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { Log } from '../App';
 import { readCover } from '../lib/cover';
-import { pagesLogged, parseAmount, progress, removeBook, saveBook, saveSetting, type Book } from '../lib/db';
+import { dayKey, spanLabel } from '../lib/dates';
+import { finishBook, pagesLogged, parseAmount, progress, removeBook, saveBook, saveSetting, shelfOrder, type Book } from '../lib/db';
 import { CoverSearch } from './CoverSearch';
 
 /** The book being read, with ways to change it, switch to another or add one. */
@@ -23,8 +24,7 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
           </button>
         </div>
         <ul>
-          {[...log.books]
-            .sort((a, b) => b.at - a.at)
+          {shelfOrder(log.books)
             .map((b) => {
               const { percent, page } = progress(b, log.entries);
               return (
@@ -39,7 +39,12 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
                     <Cover book={b} />
                     <span>
                       <b>{b.title}</b>
-                      <small>{percent === null ? `Page ${page}` : percent === 100 ? 'Finished' : `${percent}%`}</small>
+                      <small>{b.author}</small>
+                      <small>
+                        {[percent === null ? (page ? `Page ${page}` : '') : percent === 100 ? '' : `${percent}%`, spanLabel(b.started, b.finished) || (percent === 100 ? 'Finished' : '')]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </small>
                     </span>
                   </button>
                 </li>
@@ -68,7 +73,7 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
       <div className="book-text">
         <h3>{book.title}</h3>
         {book.author && <p>{book.author}</p>}
-        {percent === null ? (
+        {book.finished ? null : percent === null ? (
           <p>Page {page}. Add the total pages to see how far through you are.</p>
         ) : (
           <>
@@ -79,7 +84,13 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
             <p>{percent === 100 ? `Finished, ${book.pages} pages` : `Page ${page} of ${book.pages}`}</p>
           </>
         )}
+        {(book.started || book.finished) && <p>{book.finished ? `Read ${spanLabel(book.started, book.finished).replace(/^Finished /, '')}` : spanLabel(book.started)}</p>}
         <div>
+          {!book.finished && (
+            <button className="text" onClick={() => finishBook(book.id, dayKey(new Date()))}>
+              Mark finished
+            </button>
+          )}
           <button className="text" onClick={() => setView('edit')}>
             Edit book
           </button>
@@ -109,6 +120,8 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
   const [pages, setPages] = useState(book?.pages?.toString() ?? '');
   const [page, setPage] = useState(book ? String(progress(book, log.entries).page) : '');
   const [pageTouched, setPageTouched] = useState(false);
+  const [started, setStarted] = useState(book?.started ?? '');
+  const [finished, setFinished] = useState(book?.finished ?? '');
   const [cover, setCover] = useState(book?.cover);
   const [problem, setProblem] = useState('');
   const [sure, setSure] = useState(false);
@@ -132,6 +145,7 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
     if (!title.trim()) return setProblem('Add a title.');
     if (pages.trim() && total === null) return setProblem('Total pages should be a number from 1 to 9999.');
     if (pageTouched && total !== null && at > total) return setProblem(`The book has ${total} pages, so you can’t be on page ${at}.`);
+    if (started && finished && finished < started) return setProblem('The finish date is before the start date.');
     await saveBook({
       ...(book ? { id: book.id, at: book.at } : {}),
       title: title.trim(),
@@ -139,6 +153,8 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
       start: pageTouched ? at - logged : (book?.start ?? 0),
       ...(total !== null ? { pages: total } : {}),
       ...(cover ? { cover } : {}),
+      ...(started ? { started } : {}),
+      ...(finished ? { finished } : {}),
     });
     close();
   };
@@ -220,6 +236,16 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
               setPageTouched(true);
             }}
           />
+        </label>
+      </div>
+      <div className="pair">
+        <label>
+          Started
+          <input type="date" value={started} onChange={(e) => setStarted(e.target.value)} />
+        </label>
+        <label>
+          Finished
+          <input type="date" value={finished} onChange={(e) => setFinished(e.target.value)} />
         </label>
       </div>
       <p role="alert">{problem}</p>

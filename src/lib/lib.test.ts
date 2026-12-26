@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isDay, monthCells, monthsBack, shiftDay, shiftMonth } from './dates';
-import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { isDay, monthCells, monthsBack, spanLabel, shiftDay, shiftMonth } from './dates';
+import { addEntry, addRecords, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
@@ -274,6 +274,56 @@ describe('coming from version 1', () => {
     await importBackup(file);
     await importBackup(file);
     await expectVersion1Kept();
+  });
+});
+
+describe('past records', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((t) => t.clear()));
+  });
+  const records = {
+    app: 'hephaestion-add',
+    books: [
+      { title: 'Emma', author: 'Jane Austen', started: '2020-01-02', finished: '2020-01-09' },
+      { title: 'Persuasion', author: 'Jane Austen', started: '2020-02-01', also: ['Persuassion'] },
+    ],
+    current: 'Persuasion',
+    days: { walking: ['2020-01-05'] },
+  };
+  const text = `Here it is:\n${JSON.stringify(records).replace('"Emma"', '\u201cEmma\u201d')}\nThanks`;
+
+  it('adds once, and again changes nothing', async () => {
+    expect(await addRecords(readRecords(text))).toEqual({ books: 2, days: 1 });
+    expect(await addRecords(readRecords(text))).toEqual({ books: 0, days: 0 });
+    const books = await db.books.toArray();
+    expect(shelfOrder(books).map((b) => b.title)).toEqual(['Persuasion', 'Emma']);
+    expect(progress(books.find((b) => b.title === 'Emma')!, []).percent).toBe(100);
+    expect((await db.settings.get('bookId'))!.value).toBe(books.find((b) => b.title === 'Persuasion')!.id);
+    expect(await db.entries.count()).toBe(1);
+    await importBackup(JSON.parse(JSON.stringify(await exportBackup())));
+    expect(await db.books.toArray()).toEqual(books);
+  });
+  it('fills gaps in what is there without replacing it', async () => {
+    await saveBook({ title: 'Persuassion', author: 'J. Austen', pages: 250, start: 40 });
+    await saveBook({ title: 'Ulysses', author: '', start: 0 });
+    await setYes('walking', '2020-01-05', true);
+    await setMeasure('walking', '2020-01-05', 'minutes', 30);
+    expect(await addRecords(readRecords(text))).toEqual({ books: 1, days: 0, keptCurrent: 'Ulysses' });
+    const mine = (await db.books.toArray()).find((b) => b.title === 'Persuassion')!;
+    expect(mine).toMatchObject({ author: 'J. Austen', pages: 250, start: 40, started: '2020-02-01' });
+    expect((await db.entries.toArray())[0].minutes).toBe(30);
+  });
+  it('refuses anything else', () => {
+    for (const bad of ['', 'hello', '{}', text.replace('2020-01-05', '2020-13-05'), text.replace('walking', 'water')]) {
+      expect(() => readRecords(bad)).toThrow();
+    }
+  });
+  it('puts dates in words', () => {
+    expect(spanLabel('2020-01-02', '2020-01-09')).toBe('Jan 2 to Jan 9, 2020');
+    expect(spanLabel('2020-01-02', '2020-01-02')).toBe('Jan 2, 2020');
+    expect(spanLabel('2019-12-30', '2020-01-02')).toBe('Dec 30, 2019 to Jan 2, 2020');
+    expect(spanLabel('2020-01-02')).toBe('Started Jan 2, 2020');
+    expect(spanLabel()).toBe('');
   });
 });
 

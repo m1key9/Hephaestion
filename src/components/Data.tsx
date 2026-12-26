@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Log } from '../App';
 import { dayKey } from '../lib/dates';
-import { deleteOldData, exportBackup, hasOldData, importBackup } from '../lib/db';
+import { addRecords, deleteOldData, exportBackup, hasOldData, importBackup, readRecords } from '../lib/db';
 import { Arrow } from './MonthGrid';
 
 async function shareBackup() {
@@ -22,6 +22,8 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
   const [message, setMessage] = useState('');
   const [old, setOld] = useState(false);
   const [sure, setSure] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [text, setText] = useState('');
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -34,6 +36,19 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
       await shareBackup();
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setMessage('The backup could not be saved. Try again.');
+    }
+  };
+
+  const add = async () => {
+    try {
+      const { books, days, keptCurrent } = await addRecords(readRecords(text));
+      const parts = [books && `${books} ${books === 1 ? 'book' : 'books'}`, days && `${days} ${days === 1 ? 'day' : 'days'}`].filter(Boolean);
+      const what = parts.length ? `Added ${parts.join(' and ')}.` : 'Everything in that text was already here.';
+      setMessage(keptCurrent ? `${what} You\u2019re still reading ${keptCurrent}. To switch, tap Change book on the Reading page.` : what);
+      setText('');
+      setPasting(false);
+    } catch (e) {
+      setMessage((e as Error).message);
     }
   };
 
@@ -82,6 +97,21 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
             e.target.value = '';
           }}
         />
+        {pasting ? (
+          <>
+            <label>
+              Paste the text here. It only adds, and never changes what you’ve logged.
+              <textarea rows={6} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+            </label>
+            <button className="solid wide" disabled={!text.trim()} onClick={add}>
+              Add to my log
+            </button>
+          </>
+        ) : (
+          <button className="line wide" onClick={() => setPasting(true)}>
+            Add past records from text
+          </button>
+        )}
         <p role="status">{message}</p>
       </section>
       {old && (
