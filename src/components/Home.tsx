@@ -49,7 +49,13 @@ export function Home({ log, calendar, open }: { log: Log; calendar: Calendar; op
                   <span className="fill" style={{ transform: `scaleX(${Math.min(1, total / goal)})` }} />
                   <span className="name">{h.name}</span>
                   <span className="amount">
-                    <b>{total}</b> / {goal} {unitFor(h, goal)}
+                    {h.yesNo ? (
+                      <b>{total > 0 ? 'Yes' : 'No'}</b>
+                    ) : (
+                      <>
+                        <b>{total}</b> / {goal} {unitFor(h, goal)}
+                      </>
+                    )}
                   </span>
                 </button>
               </li>

@@ -8,7 +8,7 @@ https://m1key9.github.io/Hephaestion/. Don't ask the owner to merge.
 ## The app
 A simple daily habit tracker, used only on the owner's iPhone from the Home Screen (PWA). Rebuilt from scratch in
 December 2026; the earlier app is in git history only.
-- Four habits: exercise (named exercises), reading (pages, current book), language (minutes, per language), water (ounces).
+- Four habits: exercise (one yes per day, no count or goal; named exercises are optional details under it), reading (pages, current book), language (minutes, per language), water (ounces).
 - Main month grid: each day's four corners are the four habits. Habit page: an X per day the goal was met, half an X if under.
 - Goals are stored with the date they start from, so changing one never alters past days.
 - All data is on the phone, in the Dexie database `hephaestion-habits`. No server, no accounts, no Claude calls.
