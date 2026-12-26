@@ -50,7 +50,8 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
         render={(d) => <Cross mark={markFor(totals, goals, d, habit.id)} />}
       />
       <p className="stats">
-        {doneDays} {doneDays === 1 ? 'day' : 'days'} this month. {run} in a row.
+        {doneDays} {doneDays === 1 ? 'day' : 'days'} this month.
+        {!habit.optional && ` ${run} in a row.`}
       </p>
 
       <section className="day">
@@ -58,7 +59,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
           <h2>{day === today ? 'Today' : dayLabel(day)}</h2>
         </div>
         <div className="score">
-          <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>
+          {(!habit.optional || total > 0) && <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>}
           {habit.id === 'language' && <LanguageGoal goal={log.settings.languageGoal} />}
           {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} today={today} />}
         </div>

@@ -22,6 +22,7 @@
 [data-habit='walking'] { --accent: #7f9f8b; }
 [data-habit='reading'] { --accent: #b0a273; }
 [data-habit='language'] { --accent: #9189b8; }
+[data-habit='meditating'] { --accent: #a6a39c; }
 [data-habit='water'] { --accent: #7b9bb0; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
@@ -90,12 +91,16 @@ h3 { font-size: 21px; font-weight: 400; overflow-wrap: anywhere; }
 }
 .today .num { background: var(--bone); color: var(--ground); }
 
-/* Six parts to a day: the date, then the five habits. A finished one is filled, an unfinished one half filled. */
-.quads { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / 1fr 1fr; }
-.quads i:first-child { grid-column: 2; }
+/* Four daily habits, four corners. A finished one fills its corner, an unfinished one half of it. */
+.quads { position: absolute; inset: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
 .quads i { background: var(--accent); }
 .quads i[data-mark='none'] { background: none; }
 .quads i[data-mark='part'] { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.cell:not(.today):has(.quads [data-habit='exercise'][data-mark='done']) .num { color: var(--ground); }
+
+/* Optional habits only ever add something: a strip along the bottom on the days they were done. */
+.extras { position: absolute; inset: auto 0 0 0; display: flex; gap: 2px; background: var(--ground); }
+.extras i { flex: 1; height: 7px; margin-top: 2px; background: var(--accent); }
 
 .cross { position: absolute; right: 0; bottom: 0; width: 80%; height: 80%; fill: none; stroke: var(--accent); stroke-width: 4.5; }
 .stats { padding-top: 10px; color: var(--dim); }
@@ -118,6 +123,7 @@ h3 { font-size: 21px; font-weight: 400; overflow-wrap: anywhere; }
 }
 .habits [data-mark='done'] { color: var(--ground); }
 .habits [data-mark='done'] .fill { height: 100%; }
+.optional { padding: 20px 0 8px; color: var(--dim); }
 .name { font-size: 24px; }
 .amount { font-size: 15px; font-variant-numeric: tabular-nums; }
 

@@ -1,6 +1,6 @@
 import type { Entry, Goal } from './db';
 import { shiftDay } from './dates';
-import { HABITS, habitById, type HabitId, type Measure } from './habits';
+import { DAILY, habitById, type HabitId, type Measure } from './habits';
 
 export type Mark = 'none' | 'part' | 'done';
 export type Totals = Map<string, number>;
@@ -33,12 +33,9 @@ export function markFor(t: Totals, goals: Goal[], day: string, habit: HabitId): 
   return total >= goalOn(goals, habit, day) ? 'done' : 'part';
 }
 
+/** How many of the daily habits were done. The optional ones don't count either way. */
 export const doneCount = (t: Totals, goals: Goal[], day: string) =>
-  HABITS.filter((h) => markFor(t, goals, day, h.id) === 'done').length;
-
-/** The habits that make up a day. Walking joined later, so it is only asked of days since then, or when it was done. */
-export const habitsOn = (t: Totals, day: string, walkingFrom: string) =>
-  HABITS.filter((h) => h.id !== 'walking' || day >= walkingFrom || totalFor(t, day, 'walking') > 0);
+  DAILY.filter((h) => markFor(t, goals, day, h.id) === 'done').length;
 
 /** Days in a row with the goal met. An unfinished today doesn't break it. */
 export function streak(t: Totals, goals: Goal[], habit: HabitId, today: string): number {
@@ -90,11 +87,18 @@ export const poundsLifted = (entries: Entry[]) =>
 export const milesCovered = (entries: Entry[]) =>
   Math.round(setsIn(entries).reduce((n, s) => n + (s.miles ?? 0), 0) * 10) / 10;
 
-export const fullDays = (t: Totals, goals: Goal[], entries: Entry[], walkingFrom: string) =>
-  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === habitsOn(t, d, walkingFrom).length).length;
+export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
+  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === DAILY.length).length;
 
 export const sumOf = (entries: Entry[], habit: HabitId, key: Measure) =>
   Math.round(entries.reduce((n, e) => n + (e.habit === habit ? (e[key] ?? 0) : 0), 0) * 10) / 10;
+
+/** Days it was done within a stretch of days, both ends included. */
+export const daysBetween = (t: Totals, habit: HabitId, from: string, to: string) => {
+  let n = 0;
+  for (let d = from; d <= to; d = shiftDay(d, 1)) if (totalFor(t, d, habit) > 0) n++;
+  return n;
+};
 
 export function hoursAndMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60);

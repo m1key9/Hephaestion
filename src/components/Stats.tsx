@@ -1,8 +1,8 @@
 import type { Log } from '../App';
-import { toDate } from '../lib/dates';
+import { dayKey, shiftDay, toDate } from '../lib/dates';
 import { progress } from '../lib/db';
 import { HABITS, type HabitId } from '../lib/habits';
-import { allTime, byLabel, fullDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
+import { allTime, byLabel, daysBetween, fullDays, hoursAndMinutes, milesCovered, poundsLifted, sumOf } from '../lib/stats';
 import { Arrow } from './MonthGrid';
 
 const num = (n: number) => n.toLocaleString('en-US');
@@ -12,7 +12,8 @@ const count = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1
 export function Stats({ log, back }: { log: Log; back: () => void }) {
   const { entries, goals, totals } = log;
   const first = entries.reduce((a, e) => (a && a < e.date ? a : e.date), '');
-  const complete = fullDays(totals, goals, entries, log.settings.walkingFrom);
+  const today = dayKey(new Date());
+  const complete = fullDays(totals, goals, entries);
 
   /** The headline number, its unit, and the rows below it. */
   const block = (habit: HabitId): { big: string; unit: string; rows: [string, string][] } => {
@@ -40,14 +41,15 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
         const finished = log.books.filter((b) => progress(b, entries).percent === 100).length;
         return { big: num(total), unit: total === 1 ? 'page read' : 'pages read', rows: [['Books finished', num(finished)], ...goalRows] };
       }
-      case 'walking': {
+      case 'walking':
+      case 'meditating': {
         const minutes = sumOf(entries, habit, 'minutes');
         const miles = sumOf(entries, habit, 'miles');
         return {
           big: num(days),
-          unit: days === 1 ? 'day walked' : 'days walked',
+          unit: `${days === 1 ? 'day' : 'days'} ${habit === 'walking' ? 'walked' : 'meditated'}`,
           rows: [
-            goalRows[1],
+            ['Last 7 days', num(daysBetween(totals, habit, shiftDay(today, -6), today))],
             ...(minutes > 0 ? [['Time', hoursAndMinutes(minutes)] as [string, string]] : []),
             ...(miles > 0 ? [['Distance', count(miles, 'mile')] as [string, string]] : []),
           ],
@@ -80,7 +82,7 @@ export function Stats({ log, back }: { log: Log; back: () => void }) {
       </header>
       <p className="since">
         {first
-          ? `Since ${toDate(first).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. ${count(complete, 'day')} with everything done.`
+          ? `Since ${toDate(first).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. ${count(complete, 'day')} with all four daily habits done.`
           : 'Nothing logged yet. Your totals will build up here.'}
       </p>
       {HABITS.map((h) => {

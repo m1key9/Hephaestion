@@ -5,7 +5,7 @@ import { isDay, monthCells, shiftDay, shiftMonth } from './dates';
 import { addEntry, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, saveWorkout, setGoal, setMeasure, setYes, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
-import { allTime, byLabel, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
+import { allTime, byLabel, daysBetween, doneCount, fullDays, goalOn, hoursAndMinutes, markFor, poundsLifted, streak, totalFor, totalsOf } from './stats';
 
 const e = (date: string, habit: Entry['habit'], amount: number): Entry => ({ id: `${date}${habit}${amount}`, date, habit, amount, at: 0 });
 
@@ -71,9 +71,11 @@ describe('all time', () => {
     expect(allTime(t, [], log, 'water')).toEqual({ total: 272, days: 4, bestStreak: 3 });
     expect(allTime(t, [], log, 'exercise').days).toBe(2);
     expect(allTime(t, [], [], 'reading')).toEqual({ total: 0, days: 0, bestStreak: 0 });
-    // Complete with four habits before walking was added, but not after.
-    expect(fullDays(t, [], log, '2026-12-02')).toBe(1);
-    expect(fullDays(t, [], log, '2026-12-01')).toBe(0);
+    // Walking and meditating are optional, so a day is complete without them.
+    expect(fullDays(t, [], log)).toBe(1);
+    const walked = totalsOf([...log, e('2026-12-02', 'walking', 1)]);
+    expect(doneCount(walked, [], '2026-12-02')).toBe(doneCount(t, [], '2026-12-02'));
+    expect(daysBetween(walked, 'walking', '2026-11-28', '2026-12-04')).toBe(1);
   });
   it('groups exercises and adds up only complete lifts', () => {
     expect(byLabel(log, 'exercise')).toEqual([{ label: 'Squats', total: 2 }, { label: 'Push-ups', total: 1 }]);
@@ -223,7 +225,6 @@ describe('coming from version 1', () => {
       expect(await db.entries.get('language|2026-12-02')).toMatchObject({ amount: 0, minutes: 20 });
       expect(await db.entries.get('language|2026-12-10')).toMatchObject({ amount: 1, minutes: 20 });
       expect((await db.settings.get('languageGoal'))!.value).toBe('20 minutes');
-      expect(isDay((await db.settings.get('walkingFrom'))!.value)).toBe(true);
       expect(await db.settings.get('languages')).toBeUndefined();
     };
     db.close();
