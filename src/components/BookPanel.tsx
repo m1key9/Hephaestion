@@ -103,7 +103,7 @@ export function BookPanel({ log, book }: { log: Log; book: Book | undefined }) {
   );
 }
 
-function Cover({ book }: { book: Pick<Book, 'title' | 'cover'> }) {
+export function Cover({ book }: { book: Pick<Book, 'title' | 'cover'> }) {
   return book.cover ? (
     <img className="cover" src={book.cover} alt="" referrerPolicy="no-referrer" />
   ) : (
@@ -113,7 +113,15 @@ function Cover({ book }: { book: Pick<Book, 'title' | 'cover'> }) {
   );
 }
 
-function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => void }) {
+interface BookFormProps {
+  log: Log;
+  book?: Book;
+  /** The finish date a new book starts with, when adding one already read. */
+  finishedOn?: string;
+  close: () => void;
+}
+
+export function BookForm({ log, book, finishedOn = '', close }: BookFormProps) {
   const logged = book ? pagesLogged(log.entries, book.id) : 0;
   const [title, setTitle] = useState(book?.title ?? '');
   const [author, setAuthor] = useState(book?.author ?? '');
@@ -121,7 +129,7 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
   const [page, setPage] = useState(book ? String(progress(book, log.entries).page) : '');
   const [pageTouched, setPageTouched] = useState(false);
   const [started, setStarted] = useState(book?.started ?? '');
-  const [finished, setFinished] = useState(book?.finished ?? '');
+  const [finished, setFinished] = useState(book ? (book.finished ?? '') : finishedOn);
   const [cover, setCover] = useState(book?.cover);
   const [problem, setProblem] = useState('');
   const [sure, setSure] = useState(false);
@@ -178,7 +186,7 @@ function BookForm({ log, book, close }: { log: Log; book?: Book; close: () => vo
   }
 
   return (
-    <form className="book-form" onSubmit={submit}>
+    <form className="book-form" data-draft onSubmit={submit}>
       <div className="exercise-head">
         <h3>{book ? 'Edit book' : 'New book'}</h3>
         <button type="button" className="text" onClick={close}>

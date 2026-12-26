@@ -95,9 +95,14 @@ export function Home({ tab, log, calendar, open, swap }: Props) {
       </section>
 
       <footer>
-        <button className="line wide" onClick={() => open('stats')}>
-          All-time stats
-        </button>
+        <div className="row">
+          <button className="line wide" onClick={() => open('books')}>
+            Books
+          </button>
+          <button className="line wide" onClick={() => open('stats')}>
+            All-time stats
+          </button>
+        </div>
         <button className="text" onClick={() => open('data')}>
           Backup and data
         </button>

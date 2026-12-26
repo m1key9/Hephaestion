@@ -101,7 +101,7 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
           <>
             <label>
               Paste the text here. It only adds, and never changes what you’ve logged.
-              <textarea rows={6} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+              <textarea data-draft rows={6} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
             </label>
             <button className="solid wide" disabled={!text.trim()} onClick={add}>
               Add to my log

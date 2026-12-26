@@ -11,12 +11,13 @@ interface Props {
   habit: Habit;
   log: Log;
   calendar: Calendar;
+  open: (route: string) => void;
   back: () => void;
 }
 
 const MARK_WORDS = { none: 'nothing logged', part: 'logged, goal not met', done: 'done' };
 
-export function HabitPage({ habit, log, calendar, back }: Props) {
+export function HabitPage({ habit, log, calendar, open, back }: Props) {
   const { totals, goals } = log;
   const { month, day, today } = calendar;
   const light = (d: string) => habit.id === 'language' && log.appOnly.has(d);
@@ -83,6 +84,11 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
             ))}
           </ul>
         )}
+        {habit.id === 'reading' && log.books.length > 0 && (
+          <button className="line wide all-books" onClick={() => open('books')}>
+            All your books
+          </button>
+        )}
       </section>
     </main>
   );
@@ -118,7 +124,7 @@ function LanguageGoal({ goal }: { goal: string }) {
     setDraft(null);
   };
   return (
-    <form className="goal-form" onSubmit={save}>
+    <form className="goal-form" data-draft onSubmit={save}>
       <label htmlFor="goal">Your daily language goal</label>
       <div className="row">
         <input id="goal" autoFocus autoComplete="off" maxLength={80} value={draft} onChange={(e) => setDraft(e.target.value)} />
@@ -151,7 +157,7 @@ function GoalEditor({ habit, goal, total, today }: { habit: Habit; goal: number;
     setDraft(null);
   };
   return (
-    <form className="goal-form" onSubmit={save}>
+    <form className="goal-form" data-draft onSubmit={save}>
       <label htmlFor="goal">Daily {habit.unit[1]}, from today on</label>
       <div className="row">
         <input id="goal" inputMode="numeric" autoFocus value={draft} onFocus={(e) => e.target.select()} onChange={(e) => setDraft(e.target.value)} />

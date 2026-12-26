@@ -14,7 +14,7 @@ export function YearGrid({ log, first, today }: { log: Log; first: string; today
 
   return (
     <>
-      <div className="which" role="group" aria-label="Show on the calendar">
+      <div className="which" data-sideways role="group" aria-label="Show on the calendar">
         <button className="choice" aria-pressed={which === 'all'} onClick={() => setWhich('all')}>
           All
         </button>
