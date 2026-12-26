@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Calendar, Log } from '../App';
 import { dayLabel, monthName, monthOf } from '../lib/dates';
-import { parseAmount, removeEntry, setGoal } from '../lib/db';
+import { parseAmount, removeEntry, saveSetting, setGoal } from '../lib/db';
 import { unitFor, type Habit } from '../lib/habits';
 import { goalOn, markFor, streak, totalFor } from '../lib/stats';
 import { LogForm } from './LogForm';
@@ -14,7 +14,7 @@ interface Props {
   back: () => void;
 }
 
-const MARK_WORDS = { none: 'nothing logged', part: 'logged, under goal', done: 'goal met' };
+const MARK_WORDS = { none: 'nothing logged', part: 'logged, goal not met', done: 'done' };
 
 export function HabitPage({ habit, log, calendar, back }: Props) {
   const { totals, goals } = log;
@@ -59,6 +59,7 @@ export function HabitPage({ habit, log, calendar, back }: Props) {
         </div>
         <div className="score">
           <strong>{habit.yesNo ? (total > 0 ? 'Yes' : 'No') : total}</strong>
+          {habit.id === 'language' && <LanguageGoal goal={log.settings.languageGoal} />}
           {!habit.yesNo && <GoalEditor key={goal} habit={habit} goal={goal} today={today} />}
         </div>
         <LogForm key={day} habit={habit} log={log} day={day} today={today} />
@@ -91,6 +92,38 @@ function Cross({ mark }: { mark: 'none' | 'part' | 'done' }) {
     <svg className="cross" viewBox="0 0 40 40" aria-hidden="true">
       <path d={mark === 'done' ? 'M6 34L34 6M6 6l28 28' : 'M6 34L34 6'} />
     </svg>
+  );
+}
+
+/** The language goal is a sentence, not a number: whether it was met is up to the owner. */
+function LanguageGoal({ goal }: { goal: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const clean = (draft ?? '').trim();
+
+  if (draft === null) {
+    return (
+      <button className="goal" onClick={() => setDraft(goal)}>
+        <span>Goal: {goal}</span>
+        <u>Change goal</u>
+      </button>
+    );
+  }
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!clean) return;
+    await saveSetting('languageGoal', clean);
+    setDraft(null);
+  };
+  return (
+    <form className="goal-form" onSubmit={save}>
+      <label htmlFor="goal">Your daily language goal</label>
+      <div className="row">
+        <input id="goal" autoFocus autoComplete="off" maxLength={80} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button className="solid" disabled={!clean}>
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 

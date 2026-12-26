@@ -1,6 +1,6 @@
 import type { Entry, Goal } from './db';
 import { shiftDay } from './dates';
-import { HABITS, habitById, type HabitId } from './habits';
+import { HABITS, habitById, type HabitId, type Measure } from './habits';
 
 export type Mark = 'none' | 'part' | 'done';
 export type Totals = Map<string, number>;
@@ -28,12 +28,17 @@ export function goalOn(goals: Goal[], habit: HabitId, day: string): number {
 
 export function markFor(t: Totals, goals: Goal[], day: string, habit: HabitId): Mark {
   const total = totalFor(t, day, habit);
-  if (total <= 0) return 'none';
+  // A day with an entry but no total has optional numbers and no yes.
+  if (total <= 0) return t.has(key(day, habit)) ? 'part' : 'none';
   return total >= goalOn(goals, habit, day) ? 'done' : 'part';
 }
 
 export const doneCount = (t: Totals, goals: Goal[], day: string) =>
   HABITS.filter((h) => markFor(t, goals, day, h.id) === 'done').length;
+
+/** The habits that make up a day. Walking joined later, so it is only asked of days since then, or when it was done. */
+export const habitsOn = (t: Totals, day: string, walkingFrom: string) =>
+  HABITS.filter((h) => h.id !== 'walking' || day >= walkingFrom || totalFor(t, day, 'walking') > 0);
 
 /** Days in a row with the goal met. An unfinished today doesn't break it. */
 export function streak(t: Totals, goals: Goal[], habit: HabitId, today: string): number {
@@ -63,7 +68,7 @@ export function allTime(t: Totals, goals: Goal[], entries: Entry[], habit: Habit
   return { total: mine.reduce((n, e) => n + e.amount, 0), days: done.length, bestStreak: best };
 }
 
-/** Totals per exercise or per language, largest first. Spelling differences in case count as one. */
+/** Times each exercise was done, largest first. Spelling differences in case count as one. */
 export function byLabel(entries: Entry[], habit: HabitId): { label: string; total: number }[] {
   const groups = new Map<string, { label: string; total: number }>();
   for (const e of entries) {
@@ -85,8 +90,11 @@ export const poundsLifted = (entries: Entry[]) =>
 export const milesCovered = (entries: Entry[]) =>
   Math.round(setsIn(entries).reduce((n, s) => n + (s.miles ?? 0), 0) * 10) / 10;
 
-export const fullDays = (t: Totals, goals: Goal[], entries: Entry[]) =>
-  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === HABITS.length).length;
+export const fullDays = (t: Totals, goals: Goal[], entries: Entry[], walkingFrom: string) =>
+  [...new Set(entries.map((e) => e.date))].filter((d) => doneCount(t, goals, d) === habitsOn(t, d, walkingFrom).length).length;
+
+export const sumOf = (entries: Entry[], habit: HabitId, key: Measure) =>
+  Math.round(entries.reduce((n, e) => n + (e.habit === habit ? (e[key] ?? 0) : 0), 0) * 10) / 10;
 
 export function hoursAndMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60);

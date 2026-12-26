@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Log } from '../App';
 import { toDate } from '../lib/dates';
-import { changeSets, lastTime, moveExercise, parseNumber, pastEntries, removeExercise, setNote, setTrack, type Entry } from '../lib/db';
+import { changeSets, lastTime, moveExercise, pastEntries, removeExercise, setNote, setTrack, type Entry } from '../lib/db';
 import {
   addSet, describeSet, FIELDS, hasNumbers, KIND_LETTERS, KIND_NAMES, records, setLabels, suggestion, toggleDone, TRACK_NAMES,
   type ExerciseSet, type SetKind, type Track,
 } from '../lib/sets';
+import { NumberInput } from './NumberInput';
 
 interface Props {
   entry: Entry;
@@ -199,42 +200,6 @@ function SetRow({ entry, set, label, track, previous, hint, onTick }: RowProps) 
         </div>
       )}
     </>
-  );
-}
-
-interface NumberProps {
-  label: string;
-  decimal: boolean;
-  value?: number;
-  hint?: number;
-  save: (n: number | undefined) => void;
-}
-
-function NumberInput({ label, decimal, value, hint, save }: NumberProps) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(value?.toString() ?? '');
-
-  // Ticking a set can fill or clear it from outside. While typing, what was typed wins.
-  useEffect(() => {
-    if (document.activeElement !== ref.current) setText(value?.toString() ?? '');
-  }, [value]);
-
-  return (
-    <input
-      ref={ref}
-      aria-label={label}
-      inputMode={decimal ? 'decimal' : 'numeric'}
-      maxLength={decimal ? 6 : 4}
-      autoComplete="off"
-      placeholder={hint?.toString()}
-      value={text}
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => {
-        const next = e.target.value.replace(decimal ? /[^\d.,]/g : /\D/g, '');
-        setText(next);
-        save(parseNumber(next));
-      }}
-    />
   );
 }
 

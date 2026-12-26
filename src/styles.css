@@ -16,6 +16,7 @@
 }
 
 [data-habit='exercise'] { --accent: #f09cc0; }
+[data-habit='walking'] { --accent: #63bd86; }
 [data-habit='reading'] { --accent: #dcc04a; }
 [data-habit='language'] { --accent: #967bff; }
 [data-habit='water'] { --accent: #58b4e0; }
@@ -86,12 +87,12 @@ h3 { font-size: 24px; overflow-wrap: anywhere; }
 }
 .today .num { background: var(--bone); color: var(--ground); }
 
-/* Four habits, four corners. A finished one fills its corner, an unfinished one half of it. */
-.quads { position: absolute; inset: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
+/* Six parts to a day: the date, then the five habits. A finished one is filled, an unfinished one half filled. */
+.quads { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / 1fr 1fr; }
+.quads i:first-child { grid-column: 2; }
 .quads i { background: var(--accent); }
 .quads i[data-mark='none'] { background: none; }
 .quads i[data-mark='part'] { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-.cell:not(.today):has([data-habit='exercise'][data-mark='done']) .num { color: var(--ground); }
 
 .cross { position: absolute; right: 0; bottom: 0; width: 80%; height: 80%; fill: none; stroke: var(--accent); stroke-width: 6; }
 .stats { padding-top: 10px; color: var(--dim); }

@@ -1,16 +1,20 @@
 import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
-import { isDay } from './dates';
-import { habitById, type HabitId } from './habits';
+import { dayKey, isDay } from './dates';
+import { habitById, type HabitId, type Measure } from './habits';
 import { trackFor } from './library';
 import { ALL_FIELDS, blankSets, hasNumbers, kindsOf, type ExerciseSet, type SetKind, type Track } from './sets';
 
-/** One thing logged. A day's total is the sum of its entries. */
+/**
+ * One thing logged. A day's total is the sum of its entries.
+ * Walking and language have a single entry a day, with an amount of 1 for a yes. An amount of 0
+ * means that only the optional numbers were filled in.
+ */
 export interface Entry {
   id: string;
   date: string;
   habit: HabitId;
   amount: number;
-  /** The exercise, the book's title when logged, or the language. */
+  /** The exercise, the book's title when logged. */
   label?: string;
   /** Reading only. */
   bookId?: string;
@@ -18,7 +22,11 @@ export interface Entry {
   sets?: ExerciseSet[];
   /** Exercise only. Weight and reps when left out. */
   track?: Track;
-  /** Exercise only: a free note, such as "2 miles, 20 min". */
+  /** Walking and language only. */
+  minutes?: number;
+  /** Walking only. */
+  miles?: number;
+  /** Exercise: a free note. Language: which languages were studied, for days logged before they were dropped. */
   detail?: string;
   at: number;
 }
@@ -58,8 +66,10 @@ export interface Workout {
 
 export interface Settings {
   bookId: string;
-  languages: string[];
-  language: string;
+  /** The language goal, in the owner's words. */
+  languageGoal: string;
+  /** The day walking was added. Earlier days can be complete without it. */
+  walkingFrom: string;
   installHintClosed: boolean;
   /** Seconds to rest after a set. Zero turns the timer off. */
   rest: number;
@@ -89,6 +99,8 @@ db.version(3).stores({ workouts: 'id' }).upgrade((tx) =>
     ref.value = splitSets(e);
   }),
 );
+
+db.version(4).upgrade(adoptVersion3);
 
 const uid = () => crypto.randomUUID();
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -156,6 +168,42 @@ async function adoptVersion1(tx: Transaction): Promise<void> {
   await settings.delete('book');
 }
 
+const dayEntryId = (habit: HabitId, date: string) => `${habit}|${date}`;
+
+/**
+ * Up to version 3, language was minutes per language against a goal in minutes. This turns each day
+ * into one entry: a yes if the goal was met, the minutes, and a note of which languages they were.
+ * It also marks the day walking was added.
+ */
+async function adoptVersion3(tx: Transaction): Promise<void> {
+  const entries = tx.table<Entry, string>('entries');
+  const settings = tx.table<SettingRow, string>('settings');
+  const goals = (await tx.table<Goal>('goals').toArray()).filter((g) => g.habit === 'language');
+  const today = dayKey(new Date());
+  const goalOn = (day: string) =>
+    goals.filter((g) => g.from <= day).sort((a, b) => b.from.localeCompare(a.from))[0]?.value ?? 30;
+
+  const days = new Map<string, Entry[]>();
+  for (const e of await entries.toArray()) {
+    if (e.habit !== 'language' || e.id === dayEntryId('language', e.date)) continue;
+    days.set(e.date, [...(days.get(e.date) ?? []), e]);
+  }
+  for (const [date, old] of days) {
+    const id = dayEntryId('language', date);
+    const minutes = old.reduce((n, e) => n + e.amount, 0);
+    const detail = old.filter((e) => e.label).map((e) => `${e.label} ${e.amount} min`).join(', ');
+    if (!(await entries.get(id))) {
+      await entries.add({
+        id, date, habit: 'language', amount: minutes >= goalOn(date) ? 1 : 0, minutes, ...(detail ? { detail } : {}), at: old[0].at,
+      });
+    }
+    await entries.bulkDelete(old.map((e) => e.id));
+  }
+  if (!(await settings.get('languageGoal'))) await settings.put({ key: 'languageGoal', value: `${goalOn(today)} minutes` });
+  if (!(await settings.get('walkingFrom'))) await settings.put({ key: 'walkingFrom', value: today });
+  await settings.bulkDelete(['languages', 'language']);
+}
+
 export const MAX_AMOUNT = 9999;
 
 /** A whole number from what was typed, or null if it isn't a usable amount. */
@@ -177,6 +225,32 @@ export const removeEntry = (id: string) => db.entries.delete(id);
 export const setGoal = (habit: HabitId, from: string, value: number) => db.goals.put({ habit, from, value });
 
 export const saveSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => db.settings.put({ key, value });
+
+// ---- walking and language ----
+
+/** Changes a day's single entry, creating it when needed and dropping it once nothing is left in it. */
+const changeDay = (habit: HabitId, date: string, change: (e: Entry) => Entry) =>
+  db.transaction('rw', db.entries, async () => {
+    const id = dayEntryId(habit, date);
+    const e = change((await db.entries.get(id)) ?? { id, date, habit, amount: 0, at: Date.now() });
+    if (e.amount === 0 && e.minutes === undefined && e.miles === undefined) await db.entries.delete(id);
+    else await db.entries.put(e);
+  });
+
+/** Taking a yes back also clears its details, unless those stand on their own. */
+export const setYes = (habit: HabitId, date: string, yes: boolean) =>
+  changeDay(habit, date, (e) => {
+    const { minutes: _, miles: __, ...bare } = e;
+    return yes ? { ...e, amount: 1 } : { ...(habitById(habit)!.yesNo?.always ? e : bare), amount: 0 };
+  });
+
+export const setMeasure = (habit: HabitId, date: string, key: Measure, value: number | undefined) =>
+  changeDay(habit, date, (e) => {
+    const next = { ...e };
+    if (value) next[key] = value;
+    else delete next[key];
+    return next;
+  });
 
 // ---- exercise ----
 // Exercise is a yes for the day. An entry with no label is a plain yes; named ones are the details under it.
@@ -304,7 +378,7 @@ export const removeBook = (id: string) => db.books.delete(id);
 
 export interface Backup {
   app: 'hephaestion-habits';
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   exportedAt: string;
   entries: Entry[];
   goals: Goal[];
@@ -317,7 +391,7 @@ export interface Backup {
 export async function exportBackup(): Promise<Backup> {
   return {
     app: 'hephaestion-habits',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     entries: await db.entries.toArray(),
     goals: await db.goals.toArray(),
@@ -338,7 +412,8 @@ const isKind = (k: unknown) => k === undefined || k === null || k === 'warmup' |
 const validSet = (s: ExerciseSet) =>
   !!s && typeof s.id === 'string' && isKind(s.kind) && ALL_FIELDS.every((f) => s[f] === undefined || (isNumber(s[f]) && s[f] >= 0));
 const validEntry = (e: Entry) =>
-  !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && isAmount(e.amount) &&
+  !!e && typeof e.id === 'string' && isDay(e.date) && !!habitById(e.habit) && (isAmount(e.amount) || (e.amount === 0 && isAmount(e.minutes ?? e.miles))) &&
+  (e.minutes === undefined || isAmount(e.minutes)) && (e.miles === undefined || isAmount(e.miles)) &&
   typeof e.at === 'number' && isText(e.label) && isText(e.detail) && isText(e.bookId) &&
   isTrack(e.track) && (e.sets === undefined || all(e.sets, validSet));
 const validGoal = (g: Goal) => !!g && !!habitById(g.habit) && isDay(g.from) && isAmount(g.value);
@@ -354,7 +429,8 @@ const validSetting = (s: SettingRow) => {
   if (!s) return false;
   if (s.key === 'languages') return Array.isArray(s.value) && s.value.every((v) => typeof v === 'string');
   if (s.key === 'rest') return isNumber(s.value) && s.value >= 0;
-  return ['book', 'bookId', 'language'].includes(s.key) && typeof s.value === 'string';
+  if (s.key === 'walkingFrom') return isDay(s.value);
+  return ['book', 'bookId', 'language', 'languageGoal'].includes(s.key) && typeof s.value === 'string';
 };
 
 /** Adds the backup to what is here. Restoring the same file twice changes nothing. */
@@ -376,6 +452,7 @@ export async function importBackup(data: unknown): Promise<number> {
     await db.exercises.bulkPut(b.exercises ?? []);
     await db.workouts.bulkPut(b.workouts ?? []);
     if (b.version === 1) await adoptVersion1(tx);
+    if (b.version < 4) await adoptVersion3(tx);
   });
   return entries.length;
 }
