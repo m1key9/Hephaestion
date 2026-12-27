@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type TextareaHTMLAttributes } from 'react';
 import type { Log } from '../App';
-import { addNote, clearDoneNotes, editNote, noteOrder, removeNote, saveSetting, tickNote, type Note } from '../lib/db';
+import { localTime, openInCalendar, timeLabel } from '../lib/calendar';
+import { addNote, clearDoneNotes, editNote, noteOrder, removeNote, saveSetting, setNoteAlert, setNoteTime, tickNote, type Note } from '../lib/db';
 import { InstallHint } from './InstallHint';
 import { Tabs } from './Tabs';
 
@@ -11,6 +12,8 @@ export function Reminders({ log, swap }: { log: Log; swap: (route: string) => vo
   const [sure, setSure] = useState(false);
   const { open, done } = noteOrder(log.notes);
 
+  const now = localTime(new Date());
+
   const type = (next: string) => {
     setText(next);
     void saveSetting('noteDraft', next);
@@ -18,7 +21,7 @@ export function Reminders({ log, swap }: { log: Log; swap: (route: string) => vo
   const add = async () => {
     if (!text.trim()) return;
     setText('');
-    await addNote(text);
+    return addNote(text);
   };
 
   const row = (n: Note) =>
@@ -33,6 +36,12 @@ export function Reminders({ log, swap }: { log: Log; swap: (route: string) => vo
         </button>
         <button className="note-text" aria-label={`Edit: ${n.text}`} onClick={() => setEditing(n.id)}>
           {n.text}
+          {n.when && !n.done && (
+            <small data-due={n.when <= now}>
+              {timeLabel(n.when)}
+              {n.when > now && n.alert !== n.when && ', no alert yet'}
+            </small>
+          )}
         </button>
       </li>
     );
@@ -71,6 +80,11 @@ export function Reminders({ log, swap }: { log: Log; swap: (route: string) => vo
           Add
         </button>
       </form>
+      {text.trim() && (
+        <button className="text add-time" onClick={async () => setEditing((await add()) ?? '')}>
+          Add with a time
+        </button>
+      )}
 
       {open.length > 0 && <ul className="notes">{open.map(row)}</ul>}
       {done.length > 0 && (
@@ -99,6 +113,17 @@ export function Reminders({ log, swap }: { log: Log; swap: (route: string) => vo
 function NoteEditor({ note, close }: { note: Note; close: () => void }) {
   const [text, setText] = useState(note.text);
   const [sure, setSure] = useState(false);
+  const [when, setWhen] = useState(note.when ?? '');
+  const [problem, setProblem] = useState('');
+  const passed = when <= localTime(new Date());
+
+  const toCalendar = async () => {
+    setProblem('');
+    const opened = await openInCalendar({ id: note.id, text: text.trim() || note.text }, when).catch(() => false);
+    if (opened) await setNoteAlert(note.id, when);
+    else setProblem('Calendar couldn’t be opened. Close the app fully, open it again and try once more.');
+  };
+
   return (
     <li className="note-edit">
       <GrowingText
@@ -111,10 +136,36 @@ function NoteEditor({ note, close }: { note: Note; close: () => void }) {
           void editNote(note.id, e.target.value);
         }}
       />
+      <label>
+        Date and time (optional)
+        <input
+          type="datetime-local"
+          value={when}
+          onChange={(e) => {
+            setWhen(e.target.value);
+            void setNoteTime(note.id, e.target.value);
+          }}
+        />
+      </label>
+      {when && (
+        <>
+          <button className="solid wide" disabled={passed} onClick={toCalendar}>
+            {passed ? 'That time has passed' : note.alert === when ? 'Add to Calendar again' : 'Set the alert in Calendar'}
+          </button>
+          <p className="last">
+            {problem || 'Your iPhone’s Calendar sounds the alert and keeps its own copy, so if this changes, change it there too.'}
+          </p>
+        </>
+      )}
       <div className="foot-row">
         <button className="text" onClick={() => (sure ? removeNote(note.id) : setSure(true))}>
           {sure ? 'Tap again to delete' : 'Delete'}
         </button>
+        {'share' in navigator && (
+          <button className="text" onClick={() => navigator.share({ text }).catch(() => {})}>
+            Share
+          </button>
+        )}
         <button className="text" onClick={close}>
           Close
         </button>

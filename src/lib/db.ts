@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
+import { isLocalTime, localTime } from './calendar';
 import { dayKey, isDay } from './dates';
 import { habitById, STUDIES, type HabitId, type Measure, type Study } from './habits';
 import { trackFor } from './library';
@@ -90,6 +91,10 @@ export interface Note {
   at: number;
   /** When it was ticked off. */
   done?: number;
+  /** Date and time to be reminded, as in "2026-12-28T09:00". */
+  when?: string;
+  /** The time last handed to the iPhone's Calendar, which is what sounds the alert. */
+  alert?: string;
 }
 
 interface SettingRow {
@@ -431,10 +436,11 @@ export const removeBook = (id: string) => db.books.delete(id);
 
 // ---- reminders ----
 
-/** Still to do, newest first, then done, most recently ticked first. */
-export function noteOrder(notes: Note[]) {
+/** Still to do, those whose time has come first and then newest first; and done, most recently ticked first. */
+export function noteOrder(notes: Note[], now = localTime(new Date())) {
+  const due = (n: Note) => Number(!!n.when && n.when <= now);
   return {
-    open: notes.filter((n) => !n.done).sort((a, b) => b.at - a.at),
+    open: notes.filter((n) => !n.done).sort((a, b) => due(b) - due(a) || b.at - a.at),
     done: notes.filter((n) => n.done).sort((a, b) => b.done! - a.done!),
   };
 }
@@ -442,8 +448,10 @@ export function noteOrder(notes: Note[]) {
 /** Adds a note and empties the draft it was typed in. */
 export const addNote = (text: string) =>
   db.transaction('rw', db.notes, db.settings, async () => {
-    await db.notes.add({ id: uid(), text: text.trim(), at: Date.now() });
+    const id = uid();
+    await db.notes.add({ id, text: text.trim(), at: Date.now() });
     await saveSetting('noteDraft', '');
+    return id;
   });
 
 /** Saves while typing. An emptied note keeps its last words until it is deleted. */
@@ -451,6 +459,8 @@ export const editNote = async (id: string, text: string) => {
   if (text.trim()) await db.notes.update(id, { text: text.trim() });
 };
 
+export const setNoteTime = (id: string, when: string) => db.notes.update(id, { when: when || undefined });
+export const setNoteAlert = (id: string, when: string) => db.notes.update(id, { alert: when });
 export const tickNote = (id: string, done: boolean) => db.notes.update(id, { done: done ? Date.now() : undefined });
 export const removeNote = (id: string) => db.notes.delete(id);
 export const clearDoneNotes = () => db.notes.filter((n) => !!n.done).delete();
@@ -513,7 +523,8 @@ const validWorkout = (w: Workout) =>
   !!w && typeof w.id === 'string' && typeof w.name === 'string' && isNumber(w.at) &&
   all(w.exercises, (x: Workout['exercises'][number]) => validExercise(x) && all(x.kinds, isKind));
 const validNote = (n: Note) =>
-  !!n && typeof n.id === 'string' && typeof n.text === 'string' && isNumber(n.at) && (n.done === undefined || isNumber(n.done));
+  !!n && typeof n.id === 'string' && typeof n.text === 'string' && isNumber(n.at) && (n.done === undefined || isNumber(n.done)) &&
+  (n.when === undefined || isLocalTime(n.when)) && (n.alert === undefined || isLocalTime(n.alert));
 const validSetting = (s: SettingRow) => {
   if (!s) return false;
   if (s.key === 'languages') return Array.isArray(s.value) && s.value.every((v) => typeof v === 'string');
