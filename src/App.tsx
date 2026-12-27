@@ -4,9 +4,11 @@ import { Books } from './components/Books';
 import { Data } from './components/Data';
 import { HabitPage } from './components/HabitPage';
 import { Home } from './components/Home';
+import { Reminders } from './components/Reminders';
 import { Stats } from './components/Stats';
+import { TABS } from './components/Tabs';
 import { dayKey, monthOf } from './lib/dates';
-import { db, type Book, type Entry, type Exercise, type Goal, type Settings, type Workout } from './lib/db';
+import { db, type Book, type Entry, type Exercise, type Goal, type Note, type Settings, type Workout } from './lib/db';
 import { habitById } from './lib/habits';
 import { useSwipe } from './lib/swipe';
 import { appOnlyDays, totalsOf, type Totals } from './lib/stats';
@@ -20,6 +22,7 @@ export interface Log {
   books: Book[];
   exercises: Exercise[];
   workouts: Workout[];
+  notes: Note[];
   settings: Settings;
 }
 
@@ -31,9 +34,9 @@ export interface Calendar {
   setMonth: (month: string) => void;
 }
 
-const DEFAULTS: Settings = { bookId: '', languageGoal: '30 minutes', installHintClosed: false, rest: 120, restUntil: 0 };
+const DEFAULTS: Settings = { bookId: '', languageGoal: '30 minutes', installHintClosed: false, rest: 120, restUntil: 0, noteDraft: '' };
 
-/** Pages other than the habits and the two tabs. */
+/** Pages other than the habits and the tabs. */
 const PAGES = ['books', 'data', 'stats'];
 
 /** Today's date, kept right when the app is left open past midnight or reopened the next day. */
@@ -99,6 +102,7 @@ export default function App() {
   const books = useLiveQuery(() => db.books.toArray(), []);
   const exercises = useLiveQuery(() => db.exercises.toArray(), []);
   const workouts = useLiveQuery(() => db.workouts.toArray(), []);
+  const notes = useLiveQuery(() => db.notes.toArray(), []);
   const totals = useMemo(() => totalsOf(entries ?? []), [entries]);
   const appOnly = useMemo(() => appOnlyDays(entries ?? []), [entries]);
 
@@ -109,12 +113,14 @@ export default function App() {
   const habit = habitById(route);
   const leave = () => back(habit?.tracking ? 'tracking' : '');
   const inside = !!habit || PAGES.includes(route);
-  useSwipe(route, inside ? { right: leave } : route === 'tracking' ? { right: () => swap('') } : { left: () => swap('tracking') });
+  const tab = Math.max(0, TABS.findIndex((t) => t.route === route));
+  const toTab = (i: number) => TABS[i] && (() => swap(TABS[i].route));
+  useSwipe(route, inside ? { right: leave } : { left: toTab(tab + 1), right: toTab(tab - 1) });
 
-  if (!entries || !goals || !rows || !books || !exercises || !workouts) return null;
+  if (!entries || !goals || !rows || !books || !exercises || !workouts || !notes) return null;
 
   const settings: Settings = { ...DEFAULTS, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-  const log: Log = { entries, goals, totals, appOnly, books, exercises, workouts, settings };
+  const log: Log = { entries, goals, totals, appOnly, books, exercises, workouts, notes, settings };
   const calendar: Calendar = {
     today,
     day,
@@ -130,5 +136,6 @@ export default function App() {
   if (route === 'books') return <Books log={log} back={leave} />;
   if (route === 'data') return <Data log={log} back={leave} />;
   if (route === 'stats') return <Stats log={log} back={leave} />;
+  if (route === 'reminders') return <Reminders log={log} swap={swap} />;
   return <Home tab={route === 'tracking' ? 'tracking' : 'daily'} log={log} calendar={calendar} open={open} swap={swap} />;
 }

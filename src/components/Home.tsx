@@ -4,6 +4,7 @@ import { DAILY, TRACKING, unitFor, type Habit } from '../lib/habits';
 import { dailyOn, doneCount, goalOn, markFor, totalFor } from '../lib/stats';
 import { InstallHint } from './InstallHint';
 import { MonthGrid, MonthNav } from './MonthGrid';
+import { Tabs } from './Tabs';
 
 interface Props {
   tab: 'daily' | 'tracking';
@@ -13,7 +14,7 @@ interface Props {
   swap: (route: string) => void;
 }
 
-/** The two tabs. Daily is what every day asks for; Tracking is for things done now and then. */
+/** The two tabs with a calendar. Daily is what every day asks for; Tracking is for things done now and then. */
 export function Home({ tab, log, calendar, open, swap }: Props) {
   const { totals, goals } = log;
   const { month, day, today } = calendar;
@@ -108,14 +109,7 @@ export function Home({ tab, log, calendar, open, swap }: Props) {
         </button>
       </footer>
 
-      <nav className="tabs">
-        <button aria-current={tab === 'daily' ? 'page' : undefined} onClick={() => swap('')}>
-          Daily
-        </button>
-        <button aria-current={tab === 'tracking' ? 'page' : undefined} onClick={() => swap('tracking')}>
-          Tracking
-        </button>
-      </nav>
+      <Tabs at={tab === 'daily' ? '' : tab} swap={swap} />
     </main>
   );
 }

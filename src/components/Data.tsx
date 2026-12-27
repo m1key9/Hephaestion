@@ -81,7 +81,7 @@ export function Data({ log, back }: { log: Log; back: () => void }) {
           Everything you log is stored on this phone and nowhere else. If you delete the app or lose the phone, the log
           goes with it, so save a backup now and then.
         </p>
-        <button className="solid wide" disabled={log.entries.length === 0} onClick={save}>
+        <button className="solid wide" disabled={log.entries.length + log.notes.length === 0} onClick={save}>
           Save a backup
         </button>
         <button className="line wide" onClick={() => picker.current?.click()}>
