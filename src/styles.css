@@ -249,6 +249,23 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .pick.stack span { flex: initial; color: var(--dim); }
 .delete { padding: 0 14px; background: var(--slab); color: var(--dim); font-size: 14px; }
 
+/* ---- reminders ---- */
+
+.notes-bar { min-height: 44px; }
+.note-add { align-items: flex-start; margin-bottom: 14px; }
+.note-add textarea, .note-edit textarea { display: block; margin: 0; resize: none; overflow: hidden; line-height: 1.4; font-size: 16px; }
+.note-add textarea { flex: 1; min-width: 0; min-height: 50px; padding: 13px 12px; }
+textarea::placeholder { color: var(--dim); opacity: 1; }
+.notes { display: grid; gap: 3px; }
+.notes li { display: flex; background: var(--slab); }
+.notes .tick { flex: none; width: 48px; height: auto; min-height: 50px; padding-top: 14px; display: flex; justify-content: center; align-items: flex-start; }
+.notes .tick svg { width: 22px; height: 22px; padding: 2px; border: 1px solid var(--line); }
+.notes [data-done='true'] .tick svg { background: var(--dim); border-color: var(--dim); stroke: var(--ground); stroke-width: 3; }
+.note-text { flex: 1; min-width: 0; padding: 14px 12px 14px 0; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-done='true'] .note-text { color: var(--dim); text-decoration: line-through; }
+.notes .note-edit { display: block; padding: 6px 12px 0; }
+.notes-done { padding-top: 14px; min-height: 58px; }
+
 /* ---- books ---- */
 
 .cover { display: block; width: 112px; aspect-ratio: 2 / 3; object-fit: cover; flex: none; background: var(--slab); }

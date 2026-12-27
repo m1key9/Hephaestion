@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, monthsBack, spanLabel, shiftDay, shiftMonth } from './dates';
-import { addEntry, addRecords, bookYears, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { addEntry, addNote, clearDoneNotes, editNote, noteOrder, saveSetting, tickNote, addRecords, bookYears, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
@@ -274,6 +274,60 @@ describe('coming from version 1', () => {
     await importBackup(file);
     await importBackup(file);
     await expectVersion1Kept();
+  });
+});
+
+describe('reminders', () => {
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((t) => t.clear()));
+  });
+  it('adds, edits, ticks and clears', async () => {
+    await saveSetting('noteDraft', 'milk ');
+    await addNote('milk ');
+    expect((await db.settings.get('noteDraft'))!.value).toBe('');
+    const [milk] = await db.notes.toArray();
+    await editNote(milk.id, 'oat milk');
+    await editNote(milk.id, '  ');
+    expect((await db.notes.toArray())[0].text).toBe('oat milk');
+    await db.notes.add({ id: 'new', text: 'call', at: milk.at + 1 });
+    expect(noteOrder(await db.notes.toArray()).open.map((n) => n.text)).toEqual(['call', 'oat milk']);
+    await tickNote('new', true);
+    await tickNote(milk.id, true);
+    await tickNote(milk.id, false);
+    expect(noteOrder(await db.notes.toArray()).done.map((n) => n.text)).toEqual(['call']);
+    await clearDoneNotes();
+    expect(await db.notes.count()).toBe(1);
+  });
+  it('goes into a backup and back, without the draft', async () => {
+    await addNote('stamps');
+    await saveSetting('noteDraft', 'half a th');
+    const file = JSON.parse(JSON.stringify(await exportBackup()));
+    expect(file.settings).toEqual([]);
+    const before = await db.notes.toArray();
+    await db.notes.clear();
+    await importBackup(file);
+    expect(await db.notes.toArray()).toEqual(before);
+    await importBackup({ ...file, version: 4, notes: undefined });
+    await expect(importBackup({ ...file, notes: [{ id: 'x' }] })).rejects.toThrow();
+  });
+  it('keeps everything logged before there were reminders', async () => {
+    await db.delete();
+    const old = new Dexie('hephaestion-habits');
+    old.version(4).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key', books: 'id', exercises: 'name', workouts: 'id' });
+    const rows = {
+      entries: [e('2020-01-05', 'water', 8), { ...e('2020-01-05', 'exercise', 1), label: 'Squat', sets: [{ id: 's', weight: 100, reps: 5 }] }],
+      goals: [{ habit: 'water', from: '2020-01-01', value: 80 }],
+      settings: [{ key: 'bookId', value: 'b' }],
+      books: [{ id: 'b', title: 'Emma', author: 'Jane Austen', start: 0, at: 1 }],
+      exercises: [{ name: 'Squat' }],
+      workouts: [{ id: 'w', name: 'Legs', at: 1, exercises: [] }],
+    };
+    for (const [name, list] of Object.entries(rows)) await old.table(name).bulkAdd(list);
+    const before = Object.fromEntries(await Promise.all(Object.keys(rows).map(async (n) => [n, await old.table(n).toArray()])));
+    old.close();
+    await db.open();
+    for (const name of Object.keys(rows)) expect(await db.table(name).toArray()).toEqual(before[name]);
+    expect(await db.notes.count()).toBe(0);
   });
 });
 

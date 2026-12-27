@@ -79,6 +79,17 @@ export interface Settings {
   rest: number;
   /** When the running rest ends, in milliseconds. Zero when there is none. */
   restUntil: number;
+  /** What is typed in the reminder box and not added yet. */
+  noteDraft: string;
+}
+
+/** A reminder. */
+export interface Note {
+  id: string;
+  text: string;
+  at: number;
+  /** When it was ticked off. */
+  done?: number;
 }
 
 interface SettingRow {
@@ -94,6 +105,7 @@ export const db = new Dexie('hephaestion-habits') as Dexie & {
   books: EntityTable<Book, 'id'>;
   exercises: EntityTable<Exercise, 'name'>;
   workouts: EntityTable<Workout, 'id'>;
+  notes: EntityTable<Note, 'id'>;
 };
 
 db.version(1).stores({ entries: 'id, date', goals: '[habit+from]', settings: 'key' });
@@ -105,6 +117,7 @@ db.version(3).stores({ workouts: 'id' }).upgrade((tx) =>
 );
 
 db.version(4).upgrade(adoptVersion3);
+db.version(5).stores({ notes: 'id' });
 
 const uid = () => crypto.randomUUID();
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -416,11 +429,37 @@ export function bookYears(books: Book[], entries: Entry[]) {
 
 export const removeBook = (id: string) => db.books.delete(id);
 
+// ---- reminders ----
+
+/** Still to do, newest first, then done, most recently ticked first. */
+export function noteOrder(notes: Note[]) {
+  return {
+    open: notes.filter((n) => !n.done).sort((a, b) => b.at - a.at),
+    done: notes.filter((n) => n.done).sort((a, b) => b.done! - a.done!),
+  };
+}
+
+/** Adds a note and empties the draft it was typed in. */
+export const addNote = (text: string) =>
+  db.transaction('rw', db.notes, db.settings, async () => {
+    await db.notes.add({ id: uid(), text: text.trim(), at: Date.now() });
+    await saveSetting('noteDraft', '');
+  });
+
+/** Saves while typing. An emptied note keeps its last words until it is deleted. */
+export const editNote = async (id: string, text: string) => {
+  if (text.trim()) await db.notes.update(id, { text: text.trim() });
+};
+
+export const tickNote = (id: string, done: boolean) => db.notes.update(id, { done: done ? Date.now() : undefined });
+export const removeNote = (id: string) => db.notes.delete(id);
+export const clearDoneNotes = () => db.notes.filter((n) => !!n.done).delete();
+
 // ---- backup ----
 
 export interface Backup {
   app: 'hephaestion-habits';
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   exportedAt: string;
   entries: Entry[];
   goals: Goal[];
@@ -428,19 +467,23 @@ export interface Backup {
   books?: Book[];
   exercises?: Exercise[];
   workouts?: Workout[];
+  notes?: Note[];
 }
+
+const NOT_BACKED_UP = ['installHintClosed', 'restUntil', 'noteDraft'];
 
 export async function exportBackup(): Promise<Backup> {
   return {
     app: 'hephaestion-habits',
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     entries: await db.entries.toArray(),
     goals: await db.goals.toArray(),
-    settings: (await db.settings.toArray()).filter((s) => s.key !== 'installHintClosed' && s.key !== 'restUntil'),
+    settings: (await db.settings.toArray()).filter((s) => !NOT_BACKED_UP.includes(s.key)),
     books: await db.books.toArray(),
     exercises: await db.exercises.toArray(),
     workouts: await db.workouts.toArray(),
+    notes: await db.notes.toArray(),
   };
 }
 
@@ -469,6 +512,8 @@ const validExercise = (x: Exercise) => !!x && typeof x.name === 'string' && x.na
 const validWorkout = (w: Workout) =>
   !!w && typeof w.id === 'string' && typeof w.name === 'string' && isNumber(w.at) &&
   all(w.exercises, (x: Workout['exercises'][number]) => validExercise(x) && all(x.kinds, isKind));
+const validNote = (n: Note) =>
+  !!n && typeof n.id === 'string' && typeof n.text === 'string' && isNumber(n.at) && (n.done === undefined || isNumber(n.done));
 const validSetting = (s: SettingRow) => {
   if (!s) return false;
   if (s.key === 'languages') return Array.isArray(s.value) && s.value.every((v) => typeof v === 'string');
@@ -484,7 +529,7 @@ export async function importBackup(data: unknown): Promise<number> {
   if (
     !b || b.app !== 'hephaestion-habits' || !all(entries, validEntry) || !all(b.goals, validGoal) ||
     !all(b.settings, validSetting) || !all(b.books ?? [], validBook) || !all(b.exercises ?? [], validExercise) ||
-    !all(b.workouts ?? [], validWorkout)
+    !all(b.workouts ?? [], validWorkout) || !all(b.notes ?? [], validNote)
   ) {
     throw new Error('That file isn’t a Hephaestion backup. Nothing was changed.');
   }
@@ -495,6 +540,7 @@ export async function importBackup(data: unknown): Promise<number> {
     await db.books.bulkPut(b.books ?? []);
     await db.exercises.bulkPut(b.exercises ?? []);
     await db.workouts.bulkPut(b.workouts ?? []);
+    await db.notes.bulkPut(b.notes ?? []);
     if (b.version === 1) await adoptVersion1(tx);
     if (b.version < 4) await adoptVersion3(tx);
   });
