@@ -156,8 +156,8 @@ small { font-size: 14px; color: var(--dim); }
 .row input { flex: 1; }
 input { width: 100%; min-width: 0; height: 50px; padding: 0 12px; border: 1px solid var(--edge); background: var(--ground); appearance: none; }
 textarea { width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; color: var(--bone); background: var(--ground); border: 1px solid var(--edge); border-radius: 0; resize: vertical; }
-input[type='date'] { min-width: 0; text-align: left; }
-input[type='date']::-webkit-date-and-time-value { text-align: left; }
+input[type='date'], input[type='datetime-local'] { min-width: 0; text-align: left; }
+input::-webkit-date-and-time-value { text-align: left; }
 textarea:focus { outline: 0; border-color: var(--bone); }
 .pair > * { min-width: 0; }
 input:focus { outline: 0; border-color: var(--bone); }
@@ -256,14 +256,18 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .note-add textarea, .note-edit textarea { display: block; margin: 0; resize: none; overflow: hidden; line-height: 1.4; font-size: 16px; }
 .note-add textarea { flex: 1; min-width: 0; min-height: 50px; padding: 13px 12px; }
 textarea::placeholder { color: var(--dim); opacity: 1; }
-.notes { display: grid; gap: 3px; }
+.notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .notes li { display: flex; background: var(--slab); }
 .notes .tick { flex: none; width: 48px; height: auto; min-height: 50px; padding-top: 14px; display: flex; justify-content: center; align-items: flex-start; }
 .notes .tick svg { width: 22px; height: 22px; padding: 2px; border: 1px solid var(--line); }
 .notes [data-done='true'] .tick svg { background: var(--dim); border-color: var(--dim); stroke: var(--ground); stroke-width: 3; }
 .note-text { flex: 1; min-width: 0; padding: 14px 12px 14px 0; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-done='true'] .note-text { color: var(--dim); text-decoration: line-through; }
-.notes .note-edit { display: block; padding: 6px 12px 0; }
+.note-text small { display: block; padding-top: 2px; }
+.note-text small[data-due='true'] { color: var(--bone); font-weight: 500; }
+.notes .note-edit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 6px 12px 0; }
+.note-edit label, .note-edit .last { padding: 0; }
+.add-time { margin: -14px 0 6px -8px; }
 .notes-done { padding-top: 14px; min-height: 58px; }
 
 /* ---- books ---- */

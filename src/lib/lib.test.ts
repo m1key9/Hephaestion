@@ -3,6 +3,7 @@ import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDay, monthCells, monthsBack, spanLabel, shiftDay, shiftMonth } from './dates';
 import { addEntry, addNote, clearDoneNotes, editNote, noteOrder, saveSetting, tickNote, addRecords, bookYears, readRecords, shelfOrder, clearExercise, db, removeFromCatalog, exportBackup, importBackup, lastTime, logExercise, parseAmount, parseNumber, progress, removeExercise, saveBook, sayRead, clearReading, saveWorkout, setGoal, setMeasure, setYes, toggleStudy, startWorkout, moveExercise, type Book, type Entry, type Goal } from './db';
+import { calendarFile, isLocalTime, timeLabel } from './calendar';
 import { readResults } from './openlibrary';
 import { LIBRARY_NAMES } from './library';
 import { describeSet, oneRepMax, records, setLabels, suggestion, toggleDone, type ExerciseSet } from './sets';
@@ -328,6 +329,32 @@ describe('reminders', () => {
     await db.open();
     for (const name of Object.keys(rows)) expect(await db.table(name).toArray()).toEqual(before[name]);
     expect(await db.notes.count()).toBe(0);
+  });
+});
+
+describe('reminder times', () => {
+  it('writes a calendar event with an alert at its start', () => {
+    const when = '2020-01-05T09:30';
+    const text = `Call Ana, then Bo; ${'é'.repeat(60)}\nsecond line`;
+    const file = calendarFile({ id: 'n1', text }, when, new Date(0));
+    const lines = file.split('\r\n');
+    expect(lines.every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    const whole = file.replaceAll('\r\n ', '').split('\r\n');
+    const utc = new Date(when).toISOString().replace(/[-:]|\.000/g, '');
+    expect(whole).toContain(`DTSTART:${utc}`);
+    expect(whole).toContain(`SUMMARY:Call Ana\\, then Bo\\; ${'é'.repeat(60)}`);
+    expect(whole.some((l) => l.endsWith('\\nsecond line'))).toBe(true);
+    expect(whole).toContain('TRIGGER:PT0S');
+  });
+  it('checks and words times', () => {
+    expect(isLocalTime('2020-02-29T23:59')).toBe(true);
+    for (const bad of ['2020-02-30T10:00', '2020-01-01', '', undefined]) expect(isLocalTime(bad)).toBe(false);
+    expect(timeLabel('2020-01-05T09:30', new Date('2020-03-01T00:00')).replace(/\s/g, ' ')).toBe('Sun, Jan 5, 9:30 AM');
+  });
+  it('puts reminders whose time has come first', () => {
+    const n = (id: string, at: number, when?: string) => ({ id, text: id, at, when });
+    const { open } = noteOrder([n('later', 3, '2020-01-02T10:00'), n('due', 1, '2020-01-01T10:00'), n('plain', 4)], '2020-01-01T12:00');
+    expect(open.map((x) => x.id)).toEqual(['due', 'plain', 'later']);
   });
 });
 

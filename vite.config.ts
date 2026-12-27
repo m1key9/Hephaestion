@@ -12,6 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
+        importScripts: ['calendar-sw.js'],
+        globIgnores: ['calendar-sw.js'],
+        navigateFallbackDenylist: [/\/calendar\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Full-size covers that could not be copied into the database. See openlibrary.ts.
         runtimeCaching: [
